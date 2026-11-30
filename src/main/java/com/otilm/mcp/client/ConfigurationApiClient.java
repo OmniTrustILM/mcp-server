@@ -121,14 +121,15 @@ public class ConfigurationApiClient {
         try {
             return operation.get();
         } catch (RestClientResponseException failure) {
-            String message = "ILM answered HTTP " + failure.getStatusCode().value() + ".";
+            int status = failure.getStatusCode().value();
+            String message = "ILM answered HTTP " + status + ".";
             if (failure.getStatusCode().isSameCodeAs(HttpStatus.PRECONDITION_FAILED)) {
-                throw new PreconditionFailedException(message);
+                throw new PreconditionFailedException(message + " " + IlmStatusGuidance.of(status));
             }
-            if (dependencyMessage && failure.getStatusCode().value() == 422) {
-                message += " Deletion was refused; check dependencies in ILM.";
+            if (dependencyMessage && status == 422) {
+                throw new ApiException(message + " Deletion was refused; check dependencies in ILM.");
             }
-            throw new ApiException(message);
+            throw new ApiException(message + " " + IlmStatusGuidance.of(status));
         } catch (RestClientException | InvalidMediaTypeException | IllegalCharsetNameException
                 | UnsupportedCharsetException failure) {
             throw new ApiException(
