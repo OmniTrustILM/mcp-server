@@ -1,6 +1,7 @@
 package com.otilm.mcp.service;
 
 import com.otilm.api.model.common.ErrorMessageDto;
+import com.otilm.mcp.client.IlmStatusGuidance;
 import com.otilm.mcp.security.RequestCredentials;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -38,7 +39,10 @@ public final class ToolResponses {
                     ? "ILM answered HTTP " + ilm.getStatusCode().value()
                     : "ILM response could not be read";
             logger.warn("{} while {}", detail, action);
-            return ERROR_PREFIX + action + ": " + detail;
+            String guidance = e instanceof RestClientResponseException ilm
+                    ? IlmStatusGuidance.of(ilm.getStatusCode().value())
+                    : "Check that the MCP server reaches the ILM API.";
+            return ERROR_PREFIX + action + ": " + detail + ". " + guidance;
         }
         if (e instanceof IllegalArgumentException) {
             return e.getMessage();

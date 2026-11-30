@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.ai.mcp.annotation.McpTool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 class ToolSpecificationsTest {
 
@@ -22,6 +23,17 @@ class ToolSpecificationsTest {
     void fullAddsDestructiveAndUndeclaredTools() {
         assertThat(allowedNames(AccessLevel.FULL))
                 .containsExactlyInAnyOrder("read_sample", "write_sample", "destroy_sample", "undeclared_sample");
+    }
+
+    @Test
+    void everyAllowedToolHasATitle() {
+        assertThat(ToolSpecifications.allowed(AccessLevel.FULL, List.of(new SampleTools())))
+                .extracting(specification -> specification.tool().title(),
+                        specification -> specification.tool().annotations().title())
+                .contains(tuple("Read sample", "Read sample"), tuple("Undeclared sample", "Undeclared sample"));
+        assertThat(ToolSpecifications.allowedStateless(AccessLevel.FULL, List.of(new SampleTools())))
+                .extracting(specification -> specification.tool().title())
+                .containsExactlyInAnyOrder("Read sample", "Write sample", "Destroy sample", "Undeclared sample");
     }
 
     @Test
