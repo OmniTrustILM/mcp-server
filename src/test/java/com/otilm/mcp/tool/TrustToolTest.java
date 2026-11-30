@@ -48,6 +48,13 @@ class TrustToolTest {
              "certificateContent":"private-sentinel","purposes":["validation","platform"],
              "platformState":"failed","platformStateMessage":"The platform rollout failed"}
             """.formatted(ID);
+    private static final String LIST = V2 + "/list";
+    private static final String LIST_PAGE = """
+            {"items":[{"uuid":"%s","certificateUuid":"00000000-0000-4000-8000-000000000002","subject":"CN=Root",
+             "purposes":["validation","platform"],"platformState":"failed",
+             "platformStateMessage":"The platform rollout failed"}],
+             "itemsPerPage":5,"pageNumber":2,"totalItems":6,"totalPages":2}
+            """.formatted(ID);
 
     private TrustTool tool;
 
@@ -159,16 +166,41 @@ class TrustToolTest {
         }
 
         @Test
-        void listAndGetReadV2WithPurposesAndPlatformState() {
-            stubFor(get(urlEqualTo(V2)).willReturn(okJson("[" + ROW + "]")));
+        void listSearchesTheRequestedPageWithPurposesAndPlatformState() {
+            stubFor(post(urlEqualTo(LIST)).willReturn(okJson(LIST_PAGE)));
+
+            assertThat(tool.listTrustedCertificates(2, 5))
+                    .contains(ID, "certificateUuid: " + CERTIFICATE, "purposes", "validation", "platform",
+                            "platformState: failed", "platformStateMessage: The platform rollout failed",
+                            "totalItems: 6", "pageNumber: 2", "totalPages: 2");
+            verify(postRequestedFor(urlEqualTo(LIST))
+                    .withRequestBody(equalToJson("{\"filters\":[],\"itemsPerPage\":5,\"pageNumber\":2}", true, true)));
+            verify(0, getRequestedFor(urlEqualTo(V2)));
+            verify(0, getRequestedFor(urlMatching(V1 + ".*")));
+        }
+
+        @Test
+        void listStartsAtTheFirstPageOfTen() {
+            stubFor(post(urlEqualTo(LIST)).willReturn(okJson(LIST_PAGE)));
+
+            assertThat(tool.listTrustedCertificates(null, null)).contains("CN=Root");
+            verify(postRequestedFor(urlEqualTo(LIST))
+                    .withRequestBody(equalToJson("{\"filters\":[],\"itemsPerPage\":10,\"pageNumber\":1}", true, true)));
+        }
+
+        @Test
+        void listRefusesPagingThatIsNotPositive() {
+            assertThat(tool.listTrustedCertificates(0, null)).contains("positive");
+            assertThat(tool.listTrustedCertificates(null, -1)).contains("positive");
+            verify(0, postRequestedFor(anyUrl()));
+        }
+
+        @Test
+        void getReadsTheDetailWithPurposesAndPlatformState() {
             stubFor(get(urlEqualTo(V2 + "/" + ID)).willReturn(okJson(ROW)));
 
-            assertThat(tool.listTrustedCertificates())
-                    .contains(ID, "certificateUuid: " + CERTIFICATE, "purposes", "validation", "platform",
-                            "platformState: failed", "platformStateMessage: The platform rollout failed")
-                    .doesNotContain("private-sentinel");
             assertThat(tool.getTrustedCertificate(ID))
-                    .contains(ID, "purposes", "validation", "platformState: failed")
+                    .contains(ID, "certificateUuid: " + CERTIFICATE, "purposes", "validation", "platformState: failed")
                     .doesNotContain("private-sentinel");
             verify(0, getRequestedFor(urlMatching(V1 + ".*")));
         }
@@ -216,9 +248,9 @@ class TrustToolTest {
     @Test
     void anUnreadableVersionUsesV2() {
         IlmTestSupport.stubIlmVersion("development");
-        stubFor(get(urlEqualTo(V2)).willReturn(okJson("[" + ROW + "]")));
+        stubFor(post(urlEqualTo(LIST)).willReturn(okJson(LIST_PAGE)));
 
-        assertThat(tool.listTrustedCertificates()).contains("platformState: failed");
+        assertThat(tool.listTrustedCertificates(null, null)).contains("platformState: failed");
     }
 
     @Nested
@@ -255,11 +287,14 @@ class TrustToolTest {
             stubFor(get(urlEqualTo(V1 + "/" + ID)).willReturn(okJson(row)));
             stubFor(delete(urlEqualTo(V1 + "/" + ID)).willReturn(noContent()));
 
-            assertThat(tool.listTrustedCertificates()).contains("CN=Root", "AB:CD").doesNotContain("purposes");
+            assertThat(tool.listTrustedCertificates(2, 5))
+                    .contains("CN=Root", "AB:CD")
+                    .doesNotContain("purposes", "totalItems");
             assertThat(tool.getTrustedCertificate(ID)).contains("CN=Root").doesNotContain("platformState");
             assertThat(tool.deleteTrustedCertificate(ID)).contains("deleted");
             verify(deleteRequestedFor(urlEqualTo(V1 + "/" + ID)));
             verify(0, getRequestedFor(urlMatching(V2 + ".*")));
+            verify(0, postRequestedFor(urlEqualTo(LIST)));
             verify(0, deleteRequestedFor(urlEqualTo(V2)));
         }
     }
@@ -268,7 +303,7 @@ class TrustToolTest {
     void anIlmBefore218IsToldTheMinimumVersion() {
         IlmTestSupport.stubIlmVersion("2.17.0");
 
-        assertThat(tool.listTrustedCertificates()).contains("2.18", "2.17.0");
+        assertThat(tool.listTrustedCertificates(null, null)).contains("2.18", "2.17.0");
         verify(0, getRequestedFor(urlMatching(".*/trustedCertificates.*")));
     }
 
@@ -278,7 +313,14 @@ class TrustToolTest {
                 .contains("validation", "platform", "2.21", "does not manage platform trust", "already trusted");
         assertThat(description("deleteTrustedCertificate")).contains("2.21");
         assertThat(description("listTrustedCertificates"))
-                .contains("purposes", "2.21", "platform state with its message");
+                .contains("purposes", "2.21", "platform state with its message", "one page");
+        for (McpToolParam paging : Arrays
+                .stream(method("listTrustedCertificates").getParameters())
+                .map(parameter -> parameter.getAnnotation(McpToolParam.class))
+                .toList()) {
+            assertThat(paging.required()).isFalse();
+            assertThat(paging.description()).contains("2.21");
+        }
         assertThat(description("getTrustedCertificate")).contains("purposes", "2.21");
         Method add = method("addTrustedCertificate");
         McpToolParam purposes = add.getParameters()[1].getAnnotation(McpToolParam.class);

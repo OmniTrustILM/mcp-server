@@ -14,11 +14,16 @@ public class TrustTool {
     }
 
     @McpTool(name = "list_trusted_certificates",
-            description = "List trusted certificate metadata (ILM 2.18+). From ILM 2.21 each certificate shows its "
-                    + "purposes (validation, platform) and its platform state with its message.",
+            description = "List trusted certificate metadata (ILM 2.18+). From ILM 2.21 it returns one page with the "
+                    + "total count, and each certificate shows its purposes (validation, platform) and its platform "
+                    + "state with its message. Older ILM versions return every trusted certificate.",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true))
-    public String listTrustedCertificates() {
-        return service.listTrustedCertificates();
+    public String listTrustedCertificates(
+            @McpToolParam(description = "Page number starting at 1, default 1; used from ILM 2.21",
+                    required = false) Integer pageNumber,
+            @McpToolParam(description = "Positive page size, default 10; used from ILM 2.21",
+                    required = false) Integer itemsPerPage) {
+        return service.listTrustedCertificates(pageNumber, itemsPerPage);
     }
 
     @McpTool(name = "get_trusted_certificate",

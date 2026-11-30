@@ -143,7 +143,7 @@ class CatalogConfigurationTest {
         assertThat(trust.addTrustedCertificate("YWJj", null)).contains(ID);
         verify(postRequestedFor(urlEqualTo("/v1/trustedCertificates"))
                 .withRequestBody(equalToJson("{\"certificateContent\":\"YWJj\"}")));
-        assertThat(trust.listTrustedCertificates()).contains("CN=Root").doesNotContain("private-sentinel");
+        assertThat(trust.listTrustedCertificates(null, null)).contains("CN=Root").doesNotContain("private-sentinel");
         assertThat(trust.getTrustedCertificate(ID)).contains("CN=Root").doesNotContain("private-sentinel");
         assertThat(trust.deleteTrustedCertificate(ID)).contains("deleted");
         assertThat(trust.addTrustedCertificate("private-sentinel", null))

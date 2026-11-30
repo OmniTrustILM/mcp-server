@@ -1,5 +1,6 @@
 package com.otilm.mcp.service;
 
+import com.otilm.api.model.client.certificate.SearchRequestDto;
 import com.otilm.mcp.client.ConfigurationApiClient;
 import com.otilm.mcp.client.ConfigurationApiClient.ApiException;
 import java.util.Base64;
@@ -52,8 +53,9 @@ public class TrustServiceImpl implements TrustService {
     }
 
     @Override
-    public String listTrustedCertificates() {
-        return execute(() -> list("Trusted certificates", api.get(V2), FIELDS),
+    public String listTrustedCertificates(Integer pageNumber, Integer itemsPerPage) {
+        return execute(
+                () -> list("Trusted certificates", api.post(V2 + "/list", page(pageNumber, itemsPerPage)), FIELDS),
                 older -> list("Trusted certificates", api.get(V1), FIELDS));
     }
 
@@ -157,6 +159,13 @@ public class TrustServiceImpl implements TrustService {
     private static String refusal(String summary, JsonNode item) {
         String reason = item.path("message").asString("");
         return reason.isBlank() ? summary : summary + " Reason: " + reason;
+    }
+
+    private static SearchRequestDto page(Integer pageNumber, Integer itemsPerPage) {
+        if (pageNumber != null && pageNumber < 1 || itemsPerPage != null && itemsPerPage < 1) {
+            throw new IllegalArgumentException("Pagination must use positive page and item counts.");
+        }
+        return SearchRequests.of(new SearchRequestDto(), null, itemsPerPage, pageNumber);
     }
 
     private static String content(String certificateContent) {
