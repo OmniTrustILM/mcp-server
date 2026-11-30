@@ -31,6 +31,7 @@ public enum IlmFeature {
     CONTENT_SIGNING("Content signing", 2, 21),
     TIME_QUALITY("Time quality configurations", 2, 18),
     TRUSTED_CERTIFICATES("Trusted certificates", 2, 18),
+    TRUSTED_CERTIFICATE_PURPOSES("Trusted certificate purposes", 2, 21),
     SYSTEM_OIDS("System OID catalog", 2, 19),
     CERTIFICATE_EXTENSION_OIDS("Certificate extension OIDs", 2, 19),
     OID_VALUE_SCHEMA("OID value schemas", 2, 20),

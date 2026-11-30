@@ -80,6 +80,10 @@ public class ConfigurationApiClient {
         }, false);
     }
 
+    public JsonNode deleteJson(String path, Object body, Object... variables) {
+        return json(HttpMethod.DELETE, path, body, variables);
+    }
+
     public void deleteWithDependencies(String path, Object... variables) {
         safely(() -> {
             request(HttpMethod.DELETE, path, null, variables).retrieve().toBodilessEntity();

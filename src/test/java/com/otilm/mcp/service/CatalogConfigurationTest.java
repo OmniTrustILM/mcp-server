@@ -104,7 +104,7 @@ class CatalogConfigurationTest {
                 .createCustomOid(
                         "{\"oid\":\"1.2.3\",\"displayName\":\"Extension\",\"category\":\"certificateExtension\",\"additionalProperties\":{\"defaultCritical\":false,\"valueEncoding\":\"DER\"}}"))
                 .contains("2.19");
-        assertThat(trust.addTrustedCertificate("YWJj")).contains("2.18");
+        assertThat(trust.addTrustedCertificate("YWJj", null)).contains("2.18");
         IlmTestSupport.stubIlmVersion("2.19.0");
         assertThat(oids
                 .createCustomOid(
@@ -140,13 +140,13 @@ class CatalogConfigurationTest {
         stubFor(get(urlEqualTo("/v1/trustedCertificates")).willReturn(okJson("[" + result + "]")));
         stubFor(get(urlEqualTo("/v1/trustedCertificates/" + ID)).willReturn(okJson(result)));
         stubFor(delete(urlEqualTo("/v1/trustedCertificates/" + ID)).willReturn(noContent()));
-        assertThat(trust.addTrustedCertificate("YWJj")).contains(ID);
+        assertThat(trust.addTrustedCertificate("YWJj", null)).contains(ID);
         verify(postRequestedFor(urlEqualTo("/v1/trustedCertificates"))
                 .withRequestBody(equalToJson("{\"certificateContent\":\"YWJj\"}")));
         assertThat(trust.listTrustedCertificates()).contains("CN=Root").doesNotContain("private-sentinel");
         assertThat(trust.getTrustedCertificate(ID)).contains("CN=Root").doesNotContain("private-sentinel");
         assertThat(trust.deleteTrustedCertificate(ID)).contains("deleted");
-        assertThat(trust.addTrustedCertificate("private-sentinel"))
+        assertThat(trust.addTrustedCertificate("private-sentinel", null))
                 .contains("Base64")
                 .doesNotContain("private-sentinel");
     }

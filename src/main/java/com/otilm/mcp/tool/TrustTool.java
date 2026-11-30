@@ -13,13 +13,17 @@ public class TrustTool {
         this.service = service;
     }
 
-    @McpTool(name = "list_trusted_certificates", description = "List trusted certificate metadata (ILM 2.18+).",
+    @McpTool(name = "list_trusted_certificates",
+            description = "List trusted certificate metadata (ILM 2.18+). From ILM 2.21 each certificate shows its "
+                    + "purposes (validation, platform) and its platform state with its message.",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true))
     public String listTrustedCertificates() {
         return service.listTrustedCertificates();
     }
 
-    @McpTool(name = "get_trusted_certificate", description = "Get trusted certificate metadata (ILM 2.18+).",
+    @McpTool(name = "get_trusted_certificate",
+            description = "Get trusted certificate metadata (ILM 2.18+). From ILM 2.21 it shows the purposes "
+                    + "(validation, platform) and the platform state with its message.",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true))
     public String getTrustedCertificate(
             @McpToolParam(description = "Trusted certificate UUID", required = true) String uuid) {
@@ -27,16 +31,27 @@ public class TrustTool {
     }
 
     @McpTool(name = "add_trusted_certificate",
-            description = "Add a trusted certificate (ILM 2.18+). Returns metadata only.",
+            description = "Add a trusted certificate (ILM 2.18+). From ILM 2.21 purposes are required: validation "
+                    + "makes it a trust anchor for validating inventory certificates, platform makes the platform's "
+                    + "services and connectors trust it for TLS and certificate sign-in. Where ILM does not manage "
+                    + "platform trust in the deployment, it refuses the whole request when platform is among the "
+                    + "purposes. A certificate already trusted for any purpose is refused: this tool cannot change "
+                    + "its purposes, and list_trusted_certificates shows them. Before ILM 2.21 it adds platform trust "
+                    + "only and refuses the validation purpose. Returns metadata only.",
             annotations = @McpTool.McpAnnotations(destructiveHint = false))
     public String addTrustedCertificate(
             @McpToolParam(description = "Base64 encoded certificate file, at most 5 MiB decoded",
-                    required = true) String certificateContent) {
-        return service.addTrustedCertificate(certificateContent);
+                    required = true) String certificateContent,
+            @McpToolParam(
+                    description = "JSON array of purposes: validation, platform or both. Required from ILM "
+                            + "2.21; before 2.21 only platform is accepted and it can be omitted.",
+                    required = false) String purposes) {
+        return service.addTrustedCertificate(certificateContent, purposes);
     }
 
     @McpTool(name = "delete_trusted_certificate",
-            description = "Remove a certificate from the trusted store (ILM 2.18+).",
+            description = "Remove a certificate from the trusted store (ILM 2.18+). From ILM 2.21 this removes all "
+                    + "its trust, validation and platform; the certificate stays in the inventory.",
             annotations = @McpTool.McpAnnotations(destructiveHint = true))
     public String deleteTrustedCertificate(
             @McpToolParam(description = "Trusted certificate UUID", required = true) String uuid) {

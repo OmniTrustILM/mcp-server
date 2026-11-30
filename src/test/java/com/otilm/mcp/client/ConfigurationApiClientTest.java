@@ -88,6 +88,18 @@ class ConfigurationApiClientTest {
     }
 
     @Test
+    void bodyBearingDeletionCanReadAJsonAnswer() {
+        stubFor(delete(urlEqualTo("/objects")).willReturn(okJson("{\"items\":[{\"success\":true}]}")));
+        assertThat(api
+                .deleteJson("/objects", Map.of("uuids", List.of("one")))
+                .path("items")
+                .get(0)
+                .path("success")
+                .asBoolean()).isTrue();
+        verify(deleteRequestedFor(urlEqualTo("/objects")).withRequestBody(equalToJson("{\"uuids\":[\"one\"]}")));
+    }
+
+    @Test
     void errorDoesNotEchoCredentialOrUpstreamBody() {
         stubFor(post(urlEqualTo("/objects"))
                 .willReturn(aResponse()
