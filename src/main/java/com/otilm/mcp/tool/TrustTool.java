@@ -21,7 +21,7 @@ public class TrustTool {
     public String listTrustedCertificates(
             @McpToolParam(description = "Page number starting at 1, default 1; used from ILM 2.21",
                     required = false) Integer pageNumber,
-            @McpToolParam(description = "Positive page size, default 10; used from ILM 2.21",
+            @McpToolParam(description = "Page size from 1 to at most 1000, default 10; used from ILM 2.21",
                     required = false) Integer itemsPerPage) {
         return service.listTrustedCertificates(pageNumber, itemsPerPage);
     }

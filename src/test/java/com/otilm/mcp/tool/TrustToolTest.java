@@ -46,13 +46,14 @@ class TrustToolTest {
     private static final String ROW = """
             {"uuid":"%s","certificateUuid":"00000000-0000-4000-8000-000000000002","subject":"CN=Root",
              "certificateContent":"private-sentinel","purposes":["validation","platform"],
-             "platformState":"failed","platformStateMessage":"The platform rollout failed"}
+             "platformState":"failed","platformStateMessage":"The platform rollout failed",
+             "expiring":true,"archived":false}
             """.formatted(ID);
     private static final String LIST = V2 + "/list";
     private static final String LIST_PAGE = """
             {"items":[{"uuid":"%s","certificateUuid":"00000000-0000-4000-8000-000000000002","subject":"CN=Root",
              "purposes":["validation","platform"],"platformState":"failed",
-             "platformStateMessage":"The platform rollout failed"}],
+             "platformStateMessage":"The platform rollout failed","expiring":false,"archived":true}],
              "itemsPerPage":5,"pageNumber":2,"totalItems":6,"totalPages":2}
             """.formatted(ID);
 
@@ -172,7 +173,7 @@ class TrustToolTest {
             assertThat(tool.listTrustedCertificates(2, 5))
                     .contains(ID, "certificateUuid: " + CERTIFICATE, "purposes", "validation", "platform",
                             "platformState: failed", "platformStateMessage: The platform rollout failed",
-                            "totalItems: 6", "pageNumber: 2", "totalPages: 2");
+                            "expiring: false", "archived: true", "totalItems: 6", "pageNumber: 2", "totalPages: 2");
             verify(postRequestedFor(urlEqualTo(LIST))
                     .withRequestBody(equalToJson("{\"filters\":[],\"itemsPerPage\":5,\"pageNumber\":2}", true, true)));
             verify(0, getRequestedFor(urlEqualTo(V2)));
@@ -196,11 +197,23 @@ class TrustToolTest {
         }
 
         @Test
+        void listRefusesMoreThanAThousandItemsPerPage() {
+            stubFor(post(urlEqualTo(LIST)).willReturn(okJson(LIST_PAGE)));
+
+            assertThat(tool.listTrustedCertificates(null, 1001)).contains("at most 1000");
+            verify(0, postRequestedFor(anyUrl()));
+            assertThat(tool.listTrustedCertificates(null, 1000)).contains("CN=Root");
+            verify(postRequestedFor(urlEqualTo(LIST))
+                    .withRequestBody(equalToJson("{\"itemsPerPage\":1000}", true, true)));
+        }
+
+        @Test
         void getReadsTheDetailWithPurposesAndPlatformState() {
             stubFor(get(urlEqualTo(V2 + "/" + ID)).willReturn(okJson(ROW)));
 
             assertThat(tool.getTrustedCertificate(ID))
-                    .contains(ID, "certificateUuid: " + CERTIFICATE, "purposes", "validation", "platformState: failed")
+                    .contains(ID, "certificateUuid: " + CERTIFICATE, "purposes", "validation", "platformState: failed",
+                            "expiring: true", "archived: false")
                     .doesNotContain("private-sentinel");
             verify(0, getRequestedFor(urlMatching(V1 + ".*")));
         }
@@ -321,6 +334,8 @@ class TrustToolTest {
             assertThat(paging.required()).isFalse();
             assertThat(paging.description()).contains("2.21");
         }
+        assertThat(method("listTrustedCertificates").getParameters()[1].getAnnotation(McpToolParam.class).description())
+                .contains("at most 1000");
         assertThat(description("getTrustedCertificate")).contains("purposes", "2.21");
         Method add = method("addTrustedCertificate");
         McpToolParam purposes = add.getParameters()[1].getAnnotation(McpToolParam.class);

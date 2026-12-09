@@ -43,7 +43,10 @@ public class TrustServiceImpl implements TrustService {
             "notAfter",
             "purposes",
             "platformState",
-            "platformStateMessage"};
+            "platformStateMessage",
+            "expiring",
+            "archived"};
+    private static final int MAXIMUM_ITEMS_PER_PAGE = 1000;
     private final ConfigurationApiClient api;
     private final PlatformVersionCheck versions;
 
@@ -164,6 +167,9 @@ public class TrustServiceImpl implements TrustService {
     private static SearchRequestDto page(Integer pageNumber, Integer itemsPerPage) {
         if (pageNumber != null && pageNumber < 1 || itemsPerPage != null && itemsPerPage < 1) {
             throw new IllegalArgumentException("Pagination must use positive page and item counts.");
+        }
+        if (itemsPerPage != null && itemsPerPage > MAXIMUM_ITEMS_PER_PAGE) {
+            throw new IllegalArgumentException("Items per page must be at most " + MAXIMUM_ITEMS_PER_PAGE + ".");
         }
         return SearchRequests.of(new SearchRequestDto(), null, itemsPerPage, pageNumber);
     }
