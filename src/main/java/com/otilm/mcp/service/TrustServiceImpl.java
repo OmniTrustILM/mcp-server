@@ -26,6 +26,7 @@ public class TrustServiceImpl implements TrustService {
     private static final String ADDED = "Trusted certificate added";
     private static final String VALIDATION = "validation";
     private static final String PLATFORM = "platform";
+    private static final String MESSAGE = "message";
     private static final Set<String> PURPOSES = Set.of(VALIDATION, PLATFORM);
     private static final String PURPOSES_FORMAT = "Purposes must be a JSON array of distinct values: validation, "
             + "platform.";
@@ -96,17 +97,18 @@ public class TrustServiceImpl implements TrustService {
         }
         ObjectNode request = AdministrationInput.JSON.createObjectNode().put("certificateContent", content);
         request.set("purposes", purposes);
-        JsonNode item;
+        JsonNode result;
         try {
-            item = item(api.post(V2, request));
+            result = api.post(V2, request);
         } catch (ApiException refused) {
             if (includes(purposes, PLATFORM)) {
-                throw new ApiException(refused.getMessage() + " If ILM does not manage platform trust in this "
-                        + "deployment, it refuses every request with the platform purpose; add with the validation "
-                        + "purpose only.");
+                throw new ApiException(refused.getMessage() + " ILM answers HTTP 422 to a request with the platform "
+                        + "purpose when it does not manage platform trust in this deployment; in that case add with "
+                        + "the validation purpose only.");
             }
             throw refused;
         }
+        JsonNode item = item(result);
         if (!item.path("success").asBoolean()) {
             return refusal("ILM refused the certificate.", item);
         }
@@ -121,7 +123,7 @@ public class TrustServiceImpl implements TrustService {
                     .field(output, "", "note",
                             "The trusted certificate was added but could not be read: " + unreadable.getMessage());
         }
-        TextFormat.field(output, "", "message", item.path("message").asString(null));
+        TextFormat.field(output, "", MESSAGE, item.path(MESSAGE).asString(null));
         return output.toString();
     }
 
@@ -132,18 +134,19 @@ public class TrustServiceImpl implements TrustService {
         if (!item.path("success").asBoolean()) {
             return refusal("ILM refused to remove the trusted certificate.", item);
         }
-        String message = item.path("message").asString("");
+        String message = item.path(MESSAGE).asString("");
         StringBuilder output = new StringBuilder();
         if (message.isBlank()) {
             TextFormat.title(output, "Trusted certificate removed");
             TextFormat.field(output, "", "uuid", uuid);
             output
-                    .append("Every purpose was removed and the certificate stays in the inventory. A platform "
-                            + "removal still in progress shows in list_trusted_certificates.\n");
+                    .append("Every purpose ILM manages was removed and the certificate stays in the inventory; trust "
+                            + "set in the deployment configuration is not changed. A platform removal still in "
+                            + "progress shows in list_trusted_certificates.\n");
         } else {
             TextFormat.title(output, "Trusted certificate removed in ILM only");
             TextFormat.field(output, "", "uuid", uuid);
-            TextFormat.field(output, "", "message", message);
+            TextFormat.field(output, "", MESSAGE, message);
             output
                     .append("ILM no longer trusts the certificate, but the platform may still trust it until the "
                             + "removal is re-applied in ILM. The certificate stays in the inventory.\n");
@@ -160,7 +163,7 @@ public class TrustServiceImpl implements TrustService {
     }
 
     private static String refusal(String summary, JsonNode item) {
-        String reason = item.path("message").asString("");
+        String reason = item.path(MESSAGE).asString("");
         return reason.isBlank() ? summary : summary + " Reason: " + reason;
     }
 

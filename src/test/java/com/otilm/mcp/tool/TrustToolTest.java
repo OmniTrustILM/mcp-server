@@ -25,6 +25,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.noContent;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -44,18 +45,18 @@ class TrustToolTest {
     private static final String V2 = "/v2/trustedCertificates";
     private static final String CERTIFICATE = "00000000-0000-4000-8000-000000000002";
     private static final String ROW = """
-            {"uuid":"%s","certificateUuid":"00000000-0000-4000-8000-000000000002","subject":"CN=Root",
+            {"uuid":"%s","certificateUuid":"%s","subject":"CN=Root",
              "certificateContent":"private-sentinel","purposes":["validation","platform"],
              "platformState":"failed","platformStateMessage":"The platform rollout failed",
              "expiring":true,"archived":false}
-            """.formatted(ID);
+            """.formatted(ID, CERTIFICATE);
     private static final String LIST = V2 + "/list";
     private static final String LIST_PAGE = """
-            {"items":[{"uuid":"%s","certificateUuid":"00000000-0000-4000-8000-000000000002","subject":"CN=Root",
+            {"items":[{"uuid":"%s","certificateUuid":"%s","subject":"CN=Root",
              "purposes":["validation","platform"],"platformState":"failed",
              "platformStateMessage":"The platform rollout failed","expiring":false,"archived":true}],
              "itemsPerPage":5,"pageNumber":2,"totalItems":6,"totalPages":2}
-            """.formatted(ID);
+            """.formatted(ID, CERTIFICATE);
 
     private TrustTool tool;
 
@@ -129,7 +130,8 @@ class TrustToolTest {
             stubFor(post(urlEqualTo(V2)).willReturn(aResponse().withStatus(422)));
 
             assertThat(tool.addTrustedCertificate(CONTENT, "[\"validation\",\"platform\"]"))
-                    .contains("HTTP 422", "does not manage platform trust", "validation purpose only");
+                    .contains("HTTP 422", "HTTP 422 to a request with the platform purpose",
+                            "does not manage platform trust", "validation purpose only");
             assertThat(tool.addTrustedCertificate(CONTENT, "[\"validation\"]"))
                     .contains("HTTP 422")
                     .doesNotContain("platform trust");
@@ -139,7 +141,9 @@ class TrustToolTest {
         void addReportsAnAnswerWithoutAResultEntry() {
             stubFor(post(urlEqualTo(V2)).willReturn(okJson("{\"items\":[]}")));
 
-            assertThat(tool.addTrustedCertificate(CONTENT, "[\"platform\"]")).contains("no result");
+            assertThat(tool.addTrustedCertificate(CONTENT, "[\"platform\"]"))
+                    .contains("no result")
+                    .doesNotContain("validation purpose only");
         }
 
         @ParameterizedTest
@@ -175,7 +179,8 @@ class TrustToolTest {
                             "platformState: failed", "platformStateMessage: The platform rollout failed",
                             "expiring: false", "archived: true", "totalItems: 6", "pageNumber: 2", "totalPages: 2");
             verify(postRequestedFor(urlEqualTo(LIST))
-                    .withRequestBody(equalToJson("{\"filters\":[],\"itemsPerPage\":5,\"pageNumber\":2}", true, true)));
+                    .withRequestBody(equalToJson("{\"filters\":[],\"itemsPerPage\":5,\"pageNumber\":2}", true, true))
+                    .withRequestBody(matchingJsonPath("$.filters", equalToJson("[]"))));
             verify(0, getRequestedFor(urlEqualTo(V2)));
             verify(0, getRequestedFor(urlMatching(V1 + ".*")));
         }
@@ -186,7 +191,8 @@ class TrustToolTest {
 
             assertThat(tool.listTrustedCertificates(null, null)).contains("CN=Root");
             verify(postRequestedFor(urlEqualTo(LIST))
-                    .withRequestBody(equalToJson("{\"filters\":[],\"itemsPerPage\":10,\"pageNumber\":1}", true, true)));
+                    .withRequestBody(equalToJson("{\"filters\":[],\"itemsPerPage\":10,\"pageNumber\":1}", true, true))
+                    .withRequestBody(matchingJsonPath("$.filters", equalToJson("[]"))));
         }
 
         @Test
@@ -223,7 +229,8 @@ class TrustToolTest {
             stubFor(delete(urlEqualTo(V2)).willReturn(okJson(bulkResult("""
                     {"reference":"%s","uuid":"%s","success":true}""".formatted(ID, ID)))));
 
-            assertThat(tool.deleteTrustedCertificate(ID)).contains("removed", ID);
+            assertThat(tool.deleteTrustedCertificate(ID))
+                    .contains("removed", ID, "ILM manages", "deployment configuration", "list_trusted_certificates");
             verify(deleteRequestedFor(urlEqualTo(V2)).withRequestBody(equalToJson("{\"uuids\":[\"" + ID + "\"]}")));
             verify(0, deleteRequestedFor(urlEqualTo(V1 + "/" + ID)));
         }
@@ -323,8 +330,9 @@ class TrustToolTest {
     @Test
     void descriptionsNameThePurposesAndIlm221() {
         assertThat(description("addTrustedCertificate"))
-                .contains("validation", "platform", "2.21", "does not manage platform trust", "already trusted");
-        assertThat(description("deleteTrustedCertificate")).contains("2.21");
+                .contains("validation", "platform", "2.21", "does not manage platform trust", "already trusted",
+                        "platform removal is still pending");
+        assertThat(description("deleteTrustedCertificate")).contains("2.21", "ILM manages", "deployment configuration");
         assertThat(description("listTrustedCertificates"))
                 .contains("purposes", "2.21", "platform state with its message", "one page");
         for (McpToolParam paging : Arrays
@@ -341,6 +349,8 @@ class TrustToolTest {
         McpToolParam purposes = add.getParameters()[1].getAnnotation(McpToolParam.class);
         assertThat(purposes.required()).isFalse();
         assertThat(purposes.description()).contains("validation", "platform", "2.21");
+        assertThat(add.getParameters()[0].getAnnotation(McpToolParam.class).description())
+                .contains("one certificate", "permission to create certificates");
     }
 
     private static String description(String name) {

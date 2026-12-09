@@ -40,12 +40,16 @@ public class TrustTool {
                     + "makes it a trust anchor for validating inventory certificates, platform makes the platform's "
                     + "services and connectors trust it for TLS and certificate sign-in. Where ILM does not manage "
                     + "platform trust in the deployment, it refuses the whole request when platform is among the "
-                    + "purposes. A certificate already trusted for any purpose is refused: this tool cannot change "
-                    + "its purposes, and list_trusted_certificates shows them. Before ILM 2.21 it adds platform trust "
-                    + "only and refuses the validation purpose. Returns metadata only.",
+                    + "purposes. A certificate already trusted is refused unless its platform removal is still pending, "
+                    + "which the add restores; this tool cannot change the purposes of a trusted certificate, and "
+                    + "list_trusted_certificates shows them. Before ILM 2.21 it adds platform trust only and refuses "
+                    + "the validation purpose. Returns metadata only.",
             annotations = @McpTool.McpAnnotations(destructiveHint = false))
     public String addTrustedCertificate(
-            @McpToolParam(description = "Base64 encoded certificate file, at most 5 MiB decoded",
+            @McpToolParam(
+                    description = "Base64 encoded file holding one certificate, at most 5 MiB decoded. From ILM 2.21 "
+                            + "the upload also needs permission to create certificates, even for a certificate "
+                            + "already in the inventory.",
                     required = true) String certificateContent,
             @McpToolParam(
                     description = "JSON array of purposes: validation, platform or both. Required from ILM "
@@ -56,7 +60,8 @@ public class TrustTool {
 
     @McpTool(name = "delete_trusted_certificate",
             description = "Remove a certificate from the trusted store (ILM 2.18+). From ILM 2.21 this removes all "
-                    + "its trust, validation and platform; the certificate stays in the inventory.",
+                    + "trust ILM manages for it, validation and platform; trust set in the deployment configuration "
+                    + "stays, and the certificate stays in the inventory.",
             annotations = @McpTool.McpAnnotations(destructiveHint = true))
     public String deleteTrustedCertificate(
             @McpToolParam(description = "Trusted certificate UUID", required = true) String uuid) {
