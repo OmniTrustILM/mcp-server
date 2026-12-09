@@ -26,6 +26,8 @@ public final class ToolSpecifications {
                 .stream()
                 .filter(specification -> level.allows(ToolKind.of(specification.tool().annotations())))
                 .filter(specification -> level == AccessLevel.FULL || !sensitive.contains(specification.tool().name()))
+                .map(specification -> new McpServerFeatures.SyncToolSpecification(
+                        ToolTitles.titled(specification.tool()), specification.callHandler()))
                 .toList();
     }
 
@@ -37,7 +39,8 @@ public final class ToolSpecifications {
                 .stream()
                 .filter(specification -> level.allows(ToolKind.of(specification.tool().annotations())))
                 .filter(specification -> level == AccessLevel.FULL || !sensitive.contains(specification.tool().name()))
-                .map(specification -> new McpStatelessServerFeatures.SyncToolSpecification(specification.tool(),
+                .map(specification -> new McpStatelessServerFeatures.SyncToolSpecification(
+                        ToolTitles.titled(specification.tool()),
                         (context, request) -> RequestCredentials
                                 .call(context, () -> specification.callHandler().apply(context, request))))
                 .toList();

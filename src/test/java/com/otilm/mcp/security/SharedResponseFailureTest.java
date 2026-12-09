@@ -5,6 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.otilm.mcp.client.ConfigurationApiClient;
 import com.otilm.mcp.client.IlmApiClient;
+import com.otilm.mcp.client.IlmStatusGuidance;
 import com.otilm.mcp.config.IlmApiClientConfiguration;
 import com.otilm.mcp.config.IlmApiProperties;
 import com.otilm.mcp.service.AutomationMaintenanceServiceImpl;
@@ -33,6 +34,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.mock.http.client.MockClientHttpRequest;
@@ -177,6 +179,29 @@ class SharedResponseFailureTest {
                         }));
 
         assertThat(result).contains("ILM", "request").doesNotContain(SENTINEL);
+        assertThat(output).doesNotContain(SENTINEL);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, 403, 404, 500})
+    void sharedErrorsSayWhatToDoWithoutIlmDiagnostics(int status, CapturedOutput output) {
+        ClientHttpRequestFactory factory = (uri, method) -> {
+            MockClientHttpRequest request = new MockClientHttpRequest(method, uri);
+            MockClientHttpResponse response = new MockClientHttpResponse(
+                    ("{\"message\":\"" + SENTINEL + "\"}").getBytes(StandardCharsets.UTF_8),
+                    HttpStatusCode.valueOf(status));
+            response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+            request.setResponse(response);
+            return request;
+        };
+        GroupTool tool = tool(IlmApiProperties.AuthMethod.OAUTH_DELEGATION, factory);
+
+        String result = RequestCredentials
+                .call(RequestCredentialsTest.context("synthetic-downstream-token"), tool::listGroups);
+
+        assertThat(result)
+                .isEqualTo("Error listing groups: ILM answered HTTP " + status + ". " + IlmStatusGuidance.of(status))
+                .doesNotContain(SENTINEL);
         assertThat(output).doesNotContain(SENTINEL);
     }
 
