@@ -40,10 +40,11 @@ public class TrustTool {
                     + "makes it a trust anchor for validating inventory certificates, platform makes the platform's "
                     + "services and connectors trust it for TLS and certificate sign-in. Where ILM does not manage "
                     + "platform trust in the deployment, it refuses the whole request when platform is among the "
-                    + "purposes. A certificate already trusted is refused unless its platform removal is still pending, "
-                    + "which the add restores; this tool cannot change the purposes of a trusted certificate, and "
-                    + "list_trusted_certificates shows them. Before ILM 2.21 it adds platform trust only and refuses "
-                    + "the validation purpose. Returns metadata only.",
+                    + "purposes. A certificate already trusted is refused, except one whose platform removal is still "
+                    + "pending when the add brings a purpose it lacks: platform restores its platform trust, and "
+                    + "adding only validation leaves the removal running. Otherwise this tool cannot change the "
+                    + "purposes of a trusted certificate, and list_trusted_certificates shows them. Before ILM 2.21 it "
+                    + "adds platform trust only and refuses the validation purpose. Returns metadata only.",
             annotations = @McpTool.McpAnnotations(destructiveHint = false))
     public String addTrustedCertificate(
             @McpToolParam(
