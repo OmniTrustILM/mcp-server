@@ -97,18 +97,7 @@ public class TrustServiceImpl implements TrustService {
         }
         ObjectNode request = AdministrationInput.JSON.createObjectNode().put("certificateContent", content);
         request.set("purposes", purposes);
-        JsonNode result;
-        try {
-            result = api.post(V2, request);
-        } catch (ApiException refused) {
-            if (includes(purposes, PLATFORM)) {
-                throw new ApiException(refused.getMessage() + " ILM answers HTTP 422 to a request with the platform "
-                        + "purpose when it does not manage platform trust in this deployment; in that case add with "
-                        + "the validation purpose only.");
-            }
-            throw refused;
-        }
-        JsonNode item = item(result);
+        JsonNode item = item(api.post(V2, request));
         if (!item.path("success").asBoolean()) {
             return refusal("ILM refused the certificate.", item);
         }
@@ -140,9 +129,8 @@ public class TrustServiceImpl implements TrustService {
             TextFormat.title(output, "Trusted certificate removed");
             TextFormat.field(output, "", "uuid", uuid);
             output
-                    .append("Every purpose ILM manages was removed and the certificate stays in the inventory; trust "
-                            + "set in the deployment configuration is not changed. A platform removal still in "
-                            + "progress shows in list_trusted_certificates.\n");
+                    .append("All trust was removed and the certificate stays in the inventory. A platform removal "
+                            + "still in progress shows in list_trusted_certificates.\n");
         } else {
             TextFormat.title(output, "Trusted certificate removed in ILM only");
             TextFormat.field(output, "", "uuid", uuid);

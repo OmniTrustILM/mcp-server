@@ -61,8 +61,9 @@ public class TrustTool {
 
     @McpTool(name = "delete_trusted_certificate",
             description = "Remove a certificate from the trusted store (ILM 2.18+). From ILM 2.21 this removes all "
-                    + "trust ILM manages for it, validation and platform; trust set in the deployment configuration "
-                    + "stays, and the certificate stays in the inventory.",
+                    + "its trust, validation and platform, and the certificate stays in the inventory. Where ILM does "
+                    + "not manage platform trust in the deployment, it refuses to remove a certificate trusted for the "
+                    + "platform, because the deployment configuration sets that trust.",
             annotations = @McpTool.McpAnnotations(destructiveHint = true))
     public String deleteTrustedCertificate(
             @McpToolParam(description = "Trusted certificate UUID", required = true) String uuid) {
