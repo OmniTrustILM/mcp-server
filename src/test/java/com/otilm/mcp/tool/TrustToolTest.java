@@ -126,24 +126,19 @@ class TrustToolTest {
         }
 
         @Test
-        void aRefusedRequestWithThePlatformPurposeSuggestsValidationOnly() {
+        void aFailedAddWithThePlatformPurposeReportsOnlyTheStatus() {
             stubFor(post(urlEqualTo(V2)).willReturn(aResponse().withStatus(422)));
 
             assertThat(tool.addTrustedCertificate(CONTENT, "[\"validation\",\"platform\"]"))
-                    .contains("HTTP 422", "HTTP 422 to a request with the platform purpose",
-                            "does not manage platform trust", "validation purpose only");
-            assertThat(tool.addTrustedCertificate(CONTENT, "[\"validation\"]"))
                     .contains("HTTP 422")
-                    .doesNotContain("platform trust");
+                    .doesNotContain("platform trust", "validation purpose only");
         }
 
         @Test
         void addReportsAnAnswerWithoutAResultEntry() {
             stubFor(post(urlEqualTo(V2)).willReturn(okJson("{\"items\":[]}")));
 
-            assertThat(tool.addTrustedCertificate(CONTENT, "[\"platform\"]"))
-                    .contains("no result")
-                    .doesNotContain("validation purpose only");
+            assertThat(tool.addTrustedCertificate(CONTENT, "[\"platform\"]")).contains("no result");
         }
 
         @ParameterizedTest
@@ -230,7 +225,10 @@ class TrustToolTest {
                     {"reference":"%s","uuid":"%s","success":true}""".formatted(ID, ID)))));
 
             assertThat(tool.deleteTrustedCertificate(ID))
-                    .contains("removed", ID, "ILM manages", "deployment configuration", "list_trusted_certificates");
+                    .contains("ILM removed all purposes", ID, "stays in the inventory",
+                            "Any platform trust ends once the platform applies the removal",
+                            "list_trusted_certificates")
+                    .doesNotContain("All trust was removed", "deployment configuration");
             verify(deleteRequestedFor(urlEqualTo(V2)).withRequestBody(equalToJson("{\"uuids\":[\"" + ID + "\"]}")));
             verify(0, deleteRequestedFor(urlEqualTo(V1 + "/" + ID)));
         }
@@ -331,8 +329,11 @@ class TrustToolTest {
     void descriptionsNameThePurposesAndIlm221() {
         assertThat(description("addTrustedCertificate"))
                 .contains("validation", "platform", "2.21", "does not manage platform trust", "already trusted",
-                        "platform removal is still pending");
-        assertThat(description("deleteTrustedCertificate")).contains("2.21", "ILM manages", "deployment configuration");
+                        "platform removal is still pending when the add brings a purpose it lacks",
+                        "restores its platform purpose", "adding only validation leaves the removal running");
+        assertThat(description("deleteTrustedCertificate"))
+                .contains("2.21", "removes all its purposes", "does not manage platform trust",
+                        "refuses to remove a certificate trusted for the platform", "deployment configuration");
         assertThat(description("listTrustedCertificates"))
                 .contains("purposes", "2.21", "platform state with its message", "one page");
         for (McpToolParam paging : Arrays
