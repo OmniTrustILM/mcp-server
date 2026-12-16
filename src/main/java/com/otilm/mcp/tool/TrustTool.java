@@ -41,7 +41,7 @@ public class TrustTool {
                     + "services and connectors trust it for TLS and certificate sign-in. Where ILM does not manage "
                     + "platform trust in the deployment, it refuses the whole request when platform is among the "
                     + "purposes. A certificate already trusted is refused, except one whose platform removal is still "
-                    + "pending when the add brings a purpose it lacks: platform restores its platform trust, and "
+                    + "pending when the add brings a purpose it lacks: platform restores its platform purpose, and "
                     + "adding only validation leaves the removal running. Otherwise this tool cannot change the "
                     + "purposes of a trusted certificate, and list_trusted_certificates shows them. Before ILM 2.21 it "
                     + "adds platform trust only and refuses the validation purpose. Returns metadata only.",
@@ -61,9 +61,9 @@ public class TrustTool {
 
     @McpTool(name = "delete_trusted_certificate",
             description = "Remove a certificate from the trusted store (ILM 2.18+). From ILM 2.21 this removes all "
-                    + "its trust, validation and platform, and the certificate stays in the inventory. Where ILM does "
-                    + "not manage platform trust in the deployment, it refuses to remove a certificate trusted for the "
-                    + "platform, because the deployment configuration sets that trust.",
+                    + "its purposes, validation and platform, and the certificate stays in the inventory. Where ILM "
+                    + "does not manage platform trust in the deployment, it refuses to remove a certificate trusted "
+                    + "for the platform, because the deployment configuration sets that trust.",
             annotations = @McpTool.McpAnnotations(destructiveHint = true))
     public String deleteTrustedCertificate(
             @McpToolParam(description = "Trusted certificate UUID", required = true) String uuid) {

@@ -225,8 +225,10 @@ class TrustToolTest {
                     {"reference":"%s","uuid":"%s","success":true}""".formatted(ID, ID)))));
 
             assertThat(tool.deleteTrustedCertificate(ID))
-                    .contains("All trust was removed", ID, "stays in the inventory", "list_trusted_certificates")
-                    .doesNotContain("deployment configuration");
+                    .contains("ILM removed all purposes", ID, "stays in the inventory",
+                            "Any platform trust ends once the platform applies the removal",
+                            "list_trusted_certificates")
+                    .doesNotContain("All trust was removed", "deployment configuration");
             verify(deleteRequestedFor(urlEqualTo(V2)).withRequestBody(equalToJson("{\"uuids\":[\"" + ID + "\"]}")));
             verify(0, deleteRequestedFor(urlEqualTo(V1 + "/" + ID)));
         }
@@ -328,9 +330,9 @@ class TrustToolTest {
         assertThat(description("addTrustedCertificate"))
                 .contains("validation", "platform", "2.21", "does not manage platform trust", "already trusted",
                         "platform removal is still pending when the add brings a purpose it lacks",
-                        "restores its platform trust", "adding only validation leaves the removal running");
+                        "restores its platform purpose", "adding only validation leaves the removal running");
         assertThat(description("deleteTrustedCertificate"))
-                .contains("2.21", "removes all its trust", "does not manage platform trust",
+                .contains("2.21", "removes all its purposes", "does not manage platform trust",
                         "refuses to remove a certificate trusted for the platform", "deployment configuration");
         assertThat(description("listTrustedCertificates"))
                 .contains("purposes", "2.21", "platform state with its message", "one page");

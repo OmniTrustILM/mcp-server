@@ -129,8 +129,9 @@ public class TrustServiceImpl implements TrustService {
             TextFormat.title(output, "Trusted certificate removed");
             TextFormat.field(output, "", "uuid", uuid);
             output
-                    .append("All trust was removed and the certificate stays in the inventory. A platform removal "
-                            + "still in progress shows in list_trusted_certificates.\n");
+                    .append("ILM removed all purposes and the certificate stays in the inventory. Any platform trust "
+                            + "ends once the platform applies the removal, which list_trusted_certificates shows while "
+                            + "it is in progress.\n");
         } else {
             TextFormat.title(output, "Trusted certificate removed in ILM only");
             TextFormat.field(output, "", "uuid", uuid);
