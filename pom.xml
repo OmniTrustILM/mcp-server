@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.otilm</groupId>
         <artifactId>dependencies</artifactId>
-        <version>2.20.0</version>
+        <version>2.21.0</version>
         <relativePath/>
     </parent>
 
@@ -20,8 +20,6 @@
     <properties>
         <java.version>21</java.version>
         <spring-ai.version>2.0.4</spring-ai.version>
-        <!-- dependencies 2.20.0 pins 11.0.26, open to CVE-2026-118028; drop once the parent manages 11.0.30 or later -->
-        <tomcat.version>11.0.30</tomcat.version>
         <sonar.organization>ilm</sonar.organization>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <sonar.projectKey>CZERTAINLY_mcp-server</sonar.projectKey>
@@ -35,12 +33,6 @@
                 <version>${spring-ai.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
-            </dependency>
-            <!-- Lets Renovate track tomcat.version -->
-            <dependency>
-                <groupId>org.apache.tomcat.embed</groupId>
-                <artifactId>tomcat-embed-core</artifactId>
-                <version>${tomcat.version}</version>
             </dependency>
             <!-- interfaces 2.20.0 brings 1.5.9, which breaks the MCP SDK; drop once interfaces#1061 ships 3.x -->
             <dependency>

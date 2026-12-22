@@ -7,7 +7,7 @@ MCP (Model Context Protocol) server for the ILM platform (formerly CZERTAINLY). 
 ## Tech Stack
 
 - Java 21 bytecode, built and shipped on JDK 25
-- Spring Boot 4.1.1 through the parent `com.otilm:dependencies` 2.20.0
+- Spring Boot 4.1.4 through the parent `com.otilm:dependencies` 2.21.0
 - Spring AI 2.0.4 (MCP Java SDK 2.1)
 - Maven
 - ILM Interfaces library (`com.otilm:interfaces` 2.20.0)
