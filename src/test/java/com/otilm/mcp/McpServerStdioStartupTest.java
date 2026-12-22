@@ -11,8 +11,10 @@ import java.io.PipedOutputStream;
 import java.io.UncheckedIOException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.logging.LoggingSystem;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -46,6 +48,12 @@ class McpServerStdioStartupTest {
             return new StdioServerTransportProvider(McpJsonDefaults.getMapper(), new PipedInputStream(TO_SERVER),
                     new PipedOutputStream(FROM_SERVER));
         }
+    }
+
+    /** An earlier test context leaves its logging setup in place, so the stdio profile's would not be applied. */
+    @BeforeAll
+    static void resetLogging() {
+        LoggingSystem.get(McpServerStdioStartupTest.class.getClassLoader()).cleanUp();
     }
 
     @Test

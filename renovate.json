@@ -1,0 +1,19 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "packageRules": [
+    {
+      "description": "Stay on the Java 25 LTS line for the build JDK and the container base image.",
+      "matchPackageNames": ["eclipse-temurin", "java-jdk"],
+      "allowedVersions": "/^25([._-]|$)/"
+    },
+    {
+      "description": "Spring AI 2.1 needs Spring Boot 4.2. Remove once the parent POM moves to Boot 4.2.",
+      "matchPackageNames": ["org.springframework.ai:spring-ai-bom"],
+      "allowedVersions": "/^2\\.0\\./"
+    }
+  ]
+}

@@ -6,9 +6,9 @@ MCP (Model Context Protocol) server for the ILM platform (formerly CZERTAINLY). 
 
 ## Tech Stack
 
-- Java 21
-- Spring Boot 4.1.1 through the parent `com.otilm:dependencies` 2.20.0
-- Spring AI 2.0.1 (MCP Java SDK 2.0)
+- Java 21 bytecode, built and shipped on JDK 25
+- Spring Boot 4.1.4 through the parent `com.otilm:dependencies` 2.21.0
+- Spring AI 2.0.4 (MCP Java SDK 2.1)
 - Maven
 - ILM Interfaces library (`com.otilm:interfaces` 2.20.0)
 - Jackson 3 (`tools.jackson`)
@@ -66,7 +66,7 @@ mvn verify
 
 Runs `mvn verify`, analyses the project with the pull-request workflow's scope in an ephemeral SonarQube container (Docker required), and fails unless the quality gate passes (ratings A, hotspots reviewed, coverage >= 80%, duplication <= 3%) and no open issue touches a line changed since `origin/main`.
 
-The local analysis also runs chart-script tests with Python coverage. Python dependencies are pinned with wheel hashes; use Python 3.12 and Helm for these checks. Keep production scripts in the analysis scope and import both JaCoCo and Python coverage reports.
+The local analysis also runs chart-script tests with Python coverage. Python dependencies are pinned with wheel hashes; use Python 3.15 and Helm for these checks. Keep production scripts in the analysis scope and import both JaCoCo and Python coverage reports.
 
 ### Quality and review rules
 

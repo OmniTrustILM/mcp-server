@@ -14,7 +14,7 @@ set -euo pipefail
 
 SONAR_PORT="${SONAR_PORT:-9000}"
 BASE_BRANCH="${BASE_BRANCH:-origin/main}"
-SONAR_MAVEN_PLUGIN="org.sonarsource.scanner.maven:sonar-maven-plugin:5.8.0.7211"
+SONAR_MAVEN_PLUGIN="org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382"
 CONTAINER_NAME="mcp-server-sonarqube-${SONAR_PORT}"
 SONAR_URL="http://127.0.0.1:${SONAR_PORT}"
 QG_NAME="local-overall"
