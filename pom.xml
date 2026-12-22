@@ -19,7 +19,9 @@
 
     <properties>
         <java.version>21</java.version>
-        <spring-ai.version>2.0.1</spring-ai.version>
+        <spring-ai.version>2.0.4</spring-ai.version>
+        <!-- dependencies 2.20.0 pins 11.0.26, open to CVE-2026-118028; drop once the parent manages 11.0.30 or later -->
+        <tomcat.version>11.0.30</tomcat.version>
         <sonar.organization>ilm</sonar.organization>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <sonar.projectKey>CZERTAINLY_mcp-server</sonar.projectKey>
@@ -38,7 +40,7 @@
             <dependency>
                 <groupId>com.networknt</groupId>
                 <artifactId>json-schema-validator</artifactId>
-                <version>3.0.0</version>
+                <version>3.0.9</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

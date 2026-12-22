@@ -1,5 +1,5 @@
 # Stage 1: Build
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 
 WORKDIR /build
 
@@ -11,14 +11,14 @@ RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -U package -DskipTests
 
 # Stage 2: Optimize - create custom JRE for the Alpine runtime
-FROM eclipse-temurin:21-jdk-alpine AS optimize
+FROM eclipse-temurin:25-jdk-alpine AS optimize
 
 COPY --from=build /build/target/*.jar /app/app.jar
 
 RUN jar xf /app/app.jar && \
     jdeps --ignore-missing-deps \
         --print-module-deps \
-        --multi-release 21 \
+        --multi-release 25 \
         --class-path 'BOOT-INF/lib/*' \
         /app/app.jar > /app/deps.info && \
     jlink \
@@ -30,7 +30,7 @@ RUN jar xf /app/app.jar && \
         --output /custom-jre
 
 # Stage 3: Package
-FROM alpine:3.24
+FROM alpine:3.25
 
 LABEL org.opencontainers.image.authors="ILM <support@otilm.com>"
 
