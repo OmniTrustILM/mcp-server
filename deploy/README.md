@@ -40,8 +40,8 @@ helm upgrade --install ilm-mcp \
 
 ## Choose chart and image versions
 
-Use a reviewed release chart version, such as `0.1.0`, for repeatable deployments.
-Every build of `main` publishes the development chart as `0.1.0-develop`, replacing
+Use a reviewed release chart version, such as `1.0.0`, for repeatable deployments.
+Every build of `main` publishes the development chart as `<version>-develop`, replacing
 the previous build, and the `0.0.0` registry alias points to the latest successful
 development chart publication. Both move, so use them when you intentionally want to
 follow development builds.

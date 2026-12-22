@@ -183,7 +183,7 @@ mvn clean verify
 STDIO mode is used for direct integration with MCP clients like Claude Desktop or Claude Code.
 
 ```bash
-java -jar target/mcp-server-0.1.0-SNAPSHOT.jar --spring.profiles.active=stdio
+java -jar target/mcp-server-1.0.0.jar --spring.profiles.active=stdio
 ```
 
 ### Run in HTTP Mode
@@ -193,7 +193,7 @@ HTTP mode exposes a Streamable HTTP endpoint for network-based MCP clients. For 
 The command below starts the existing HTTP profile; shared authentication requires the additional configuration.
 
 ```bash
-java -jar target/mcp-server-0.1.0-SNAPSHOT.jar --spring.profiles.active=http
+java -jar target/mcp-server-1.0.0.jar --spring.profiles.active=http
 ```
 
 The server starts on port 8080 by default.
@@ -357,7 +357,7 @@ Add to your `claude_desktop_config.json`:
       "command": "java",
       "args": [
         "-jar",
-        "/path/to/mcp-server-0.1.0-SNAPSHOT.jar",
+        "/path/to/mcp-server-1.0.0.jar",
         "--spring.profiles.active=stdio"
       ],
       "env": {
@@ -380,7 +380,7 @@ Add to your `.mcp.json`:
       "command": "java",
       "args": [
         "-jar",
-        "/path/to/mcp-server-0.1.0-SNAPSHOT.jar",
+        "/path/to/mcp-server-1.0.0.jar",
         "--spring.profiles.active=stdio"
       ],
       "env": {

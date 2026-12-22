@@ -36,13 +36,13 @@ mvn spotless:apply
 ### Run locally (STDIO mode)
 
 ```bash
-java -jar target/mcp-server-0.1.0-SNAPSHOT.jar --spring.profiles.active=stdio
+java -jar target/mcp-server-1.0.0.jar --spring.profiles.active=stdio
 ```
 
 ### Run locally (HTTP mode)
 
 ```bash
-java -jar target/mcp-server-0.1.0-SNAPSHOT.jar --spring.profiles.active=http
+java -jar target/mcp-server-1.0.0.jar --spring.profiles.active=http
 ```
 
 ### Run tests

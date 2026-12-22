@@ -314,7 +314,7 @@ class SharedMcpChartTests(unittest.TestCase):
         values['image']['tag'] = ''
         container = next(o for o in render('mcp-server', values)
                          if o['kind'] == 'Deployment')['spec']['template']['spec']['containers'][0]
-        self.assertEqual(container['image'], 'hub.omnitrustregistry.com/ilm/mcp-server:0.1.0')
+        self.assertEqual(container['image'], 'hub.omnitrustregistry.com/ilm/mcp-server:1.0.0')
         values['image']['digest'] = 'sha256:' + 'a' * 64
         values['image']['tag'] = 'ignored'
         container = next(o for o in render('mcp-server', values)
