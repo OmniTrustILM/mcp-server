@@ -431,9 +431,9 @@ mvn spotless:apply
 
 ### Tech Stack
 
-- Java 21
-- Spring Boot 4.1.1 (parent `com.otilm:dependencies` 2.20.0)
-- Spring AI 2.0.1
+- Java 21 bytecode, built and shipped on JDK 25
+- Spring Boot 4.1.4 (parent `com.otilm:dependencies` 2.21.0)
+- Spring AI 2.0.4
 - ILM Interfaces 2.20.0 (`com.otilm:interfaces`)
 - Jackson 3
 - WireMock (testing)

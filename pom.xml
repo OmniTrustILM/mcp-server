@@ -19,7 +19,9 @@
 
     <properties>
         <java.version>21</java.version>
-        <spring-ai.version>2.0.1</spring-ai.version>
+        <spring-ai.version>2.0.4</spring-ai.version>
+        <!-- dependencies 2.21.0 brings 3.1.9, open to CVE-2026-142547; drop once the parent manages 3.1.10 or later -->
+        <jackson-bom.version>3.1.10</jackson-bom.version>
         <sonar.organization>ilm</sonar.organization>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
         <sonar.projectKey>CZERTAINLY_mcp-server</sonar.projectKey>
@@ -34,11 +36,17 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- Lets Renovate track jackson-bom.version -->
+            <dependency>
+                <groupId>tools.jackson.core</groupId>
+                <artifactId>jackson-core</artifactId>
+                <version>${jackson-bom.version}</version>
+            </dependency>
             <!-- interfaces 2.20.0 brings 1.5.9, which breaks the MCP SDK; drop once interfaces#1061 ships 3.x -->
             <dependency>
                 <groupId>com.networknt</groupId>
                 <artifactId>json-schema-validator</artifactId>
-                <version>3.0.0</version>
+                <version>3.0.9</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
