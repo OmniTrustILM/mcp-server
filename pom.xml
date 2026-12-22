@@ -36,6 +36,12 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- Lets Renovate track tomcat.version -->
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-core</artifactId>
+                <version>${tomcat.version}</version>
+            </dependency>
             <!-- interfaces 2.20.0 brings 1.5.9, which breaks the MCP SDK; drop once interfaces#1061 ships 3.x -->
             <dependency>
                 <groupId>com.networknt</groupId>
