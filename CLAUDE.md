@@ -66,7 +66,7 @@ mvn verify
 
 Runs `mvn verify`, analyses the project with the pull-request workflow's scope in an ephemeral SonarQube container (Docker required), and fails unless the quality gate passes (ratings A, hotspots reviewed, coverage >= 80%, duplication <= 3%) and no open issue touches a line changed since `origin/main`.
 
-The local analysis also runs chart-script tests with Python coverage. Python dependencies are pinned with wheel hashes; use Python 3.15 and Helm for these checks. Keep production scripts in the analysis scope and import both JaCoCo and Python coverage reports.
+The local analysis also runs the chart tests. Python dependencies are pinned with wheel hashes; use Python 3.15 and Helm for these checks.
 
 ### Quality and review rules
 
@@ -120,13 +120,12 @@ Set via environment variables or application.yml:
 ### Deployment
 
 - Keep the standalone Helm chart in `deploy/charts/mcp-server` in this repository
-- Reuse the pinned `ilm-lib` dependency and application-chart values conventions; keep the chart compatible with parent dependency conditions and shared globals
-- Chart checks and signed OCI publication use `.github/workflows/test_chart.yaml` and `publish_chart.yaml`
+- Reuse the pinned `chart-lib` dependency and application-chart values conventions; keep the chart compatible with parent dependency conditions and shared globals
+- `.github/workflows/test_chart.yaml` and `publish_chart.yaml` call the organization's shared chart workflows; the render tests and the kind smoke test stay here
 - Build locked dependencies, run `helm lint deploy/charts/mcp-server --strict --values deploy/charts/mcp-server/ci/default-values.yaml` and the tests under `deploy/tests` after chart changes
 - Shared deployments require an existing credential Secret, explicit network peers and stateless transport; pin reviewed image digests before allowing traffic
 - Keep repository deployment examples generic: use reserved `https://ilm.example.invalid/mcp`, `https://ilm.example.invalid/api` and `https://identity.example.invalid/tenant`; keep real deployment endpoints, namespaces and operator paths in private deployment configuration
 - Main keeps the chart's development version; release tags carry release versions
-- Publish the `0.0.0` development alias only after successful mainline chart publication and signing; retain immutable versioned artifacts
 
 ## Architecture
 

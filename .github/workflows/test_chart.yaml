@@ -21,7 +21,13 @@ concurrency:
 
 jobs:
   check:
-    name: Lint, render and install the standalone chart
+    uses: OmniTrustILM/.github/.github/workflows/charts-test.yml@main
+    with:
+      # The chart needs a client Secret and an image pinned by digest, which the smoke job prepares.
+      install: false
+
+  smoke:
+    name: Render and install the standalone chart
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -33,9 +39,6 @@ jobs:
         with:
           version: v4.3.3
 
-      - name: Set up chart-testing
-        uses: helm/chart-testing-action@720270857a28afd41e2426521a7801db09e9b510 # v2.9.0
-
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -45,33 +48,14 @@ jobs:
         run: |
           python -m pip install --require-hashes --only-binary=:all: -r deploy/tests/requirements.txt
 
-      - name: Check source chart version
-        env:
-          HEAD_REF: ${{ github.head_ref || github.ref_name }}
-          REF_TYPE: ${{ github.ref_type }}
-        run: |
-          python - <<'PY'
-          import os, re, yaml
-          with open('deploy/charts/mcp-server/Chart.yaml') as chart:
-              version = yaml.safe_load(chart)['version']
-          stable = os.environ['HEAD_REF'].startswith('release') or os.environ['REF_TYPE'] == 'tag'
-          pattern = r'\d+\.\d+\.\d+' if stable else r'\d+\.\d+\.\d+-develop'
-          assert re.fullmatch(pattern, version), f'Unexpected source chart version: {version}'
-          if os.environ['REF_TYPE'] == 'tag':
-              assert os.environ['HEAD_REF'].removeprefix('v') == version, 'Release tag must match chart version'
-          PY
-
       - name: Build locked chart dependencies
         run: helm dependency build deploy/charts/mcp-server
 
-      - name: Render contract and publication tests
+      - name: Render contract tests
         run: python -m unittest discover -s deploy/tests -p 'test_*.py' -v
 
-      # Explicit chart selection covers first publication and workflow-only changes.
-      - name: Run chart-testing lint
-        run: |
-          ct lint --charts deploy/charts/mcp-server --check-version-increment=false --validate-maintainers=false
-          helm lint deploy/charts/mcp-server --strict --values deploy/charts/mcp-server/ci/default-values.yaml
+      - name: Run strict chart lint
+        run: helm lint deploy/charts/mcp-server --strict --values deploy/charts/mcp-server/ci/default-values.yaml
 
       - name: Create dedicated kind cluster
         uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2

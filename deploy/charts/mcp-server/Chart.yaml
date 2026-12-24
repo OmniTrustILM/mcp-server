@@ -2,7 +2,7 @@ apiVersion: v2
 name: mcp-server
 description: Stateless shared MCP server for ILM with external OAuth token exchange.
 type: application
-version: 1.0.0
+version: 1.0.0-1-develop
 appVersion: 1.0.0
 home: https://github.com/OmniTrustILM/mcp-server
 icon: https://raw.githubusercontent.com/OmniTrustILM/ilm/main/icon/ot-icon-color.svg
@@ -14,6 +14,6 @@ sources:
   - https://github.com/OmniTrustILM/mcp-server
 keywords: [ilm, mcp, oauth]
 dependencies:
-  - name: ilm-lib
+  - name: chart-lib
     repository: oci://hub.omnitrustregistry.com/ilm-helm
-    version: 1.4.2-1
+    version: 2.0.0
