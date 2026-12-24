@@ -120,7 +120,7 @@ Set via environment variables or application.yml:
 ### Deployment
 
 - Keep the standalone Helm chart in `deploy/charts/mcp-server` in this repository
-- Reuse the pinned `ilm-lib` dependency and application-chart values conventions; keep the chart compatible with parent dependency conditions and shared globals
+- Reuse the pinned `chart-lib` dependency and application-chart values conventions; keep the chart compatible with parent dependency conditions and shared globals
 - Chart checks and signed OCI publication use `.github/workflows/test_chart.yaml` and `publish_chart.yaml`
 - Build locked dependencies, run `helm lint deploy/charts/mcp-server --strict --values deploy/charts/mcp-server/ci/default-values.yaml` and the tests under `deploy/tests` after chart changes
 - Shared deployments require an existing credential Secret, explicit network peers and stateless transport; pin reviewed image digests before allowing traffic

@@ -55,7 +55,7 @@ jobs:
           with open('deploy/charts/mcp-server/Chart.yaml') as chart:
               version = yaml.safe_load(chart)['version']
           stable = os.environ['HEAD_REF'].startswith('release') or os.environ['REF_TYPE'] == 'tag'
-          pattern = r'\d+\.\d+\.\d+' if stable else r'\d+\.\d+\.\d+-develop'
+          pattern = r'\d+\.\d+\.\d+(-\d+)?' if stable else r'\d+\.\d+\.\d+(-\d+)?-develop'
           assert re.fullmatch(pattern, version), f'Unexpected source chart version: {version}'
           if os.environ['REF_TYPE'] == 'tag':
               assert os.environ['HEAD_REF'].removeprefix('v') == version, 'Release tag must match chart version'

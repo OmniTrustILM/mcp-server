@@ -8,13 +8,13 @@ import yaml
 
 def resolve(source, ref_type, ref_name):
     if ref_type == 'tag':
-        if not re.fullmatch(r'\d+\.\d+\.\d+', source) or ref_name not in (source, f'v{source}'):
+        if not re.fullmatch(r'\d+\.\d+\.\d+(-\d+)?', source) or ref_name not in (source, f'v{source}'):
             raise ValueError('release tags must match the stable Chart.yaml version (optional v prefix)')
         return source
     if ref_type != 'branch' or ref_name != 'main':
         raise ValueError('development publication is restricted to main')
-    if not re.fullmatch(r'\d+\.\d+\.\d+-develop', source):
-        raise ValueError('main must use a <major>.<minor>.<patch>-develop source chart version')
+    if not re.fullmatch(r'\d+\.\d+\.\d+(-\d+)?-develop', source):
+        raise ValueError('main must use a <major>.<minor>.<patch>[-<revision>]-develop source chart version')
     return source
 
 

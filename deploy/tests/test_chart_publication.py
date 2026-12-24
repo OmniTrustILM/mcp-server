@@ -59,9 +59,11 @@ class ChartPublicationTests(unittest.TestCase):
     def test_development_version_is_the_chart_version(self):
         resolve = script('chart_version').resolve
         self.assertEqual(resolve('0.1.0-develop', 'branch', 'main'), '0.1.0-develop')
+        self.assertEqual(resolve('0.1.0-1-develop', 'branch', 'main'), '0.1.0-1-develop')
         for source, ref_type, ref_name in [('0.1.0-develop', 'branch', 'feature'),
                                           ('0.1.0-develop', 'branch', 'release/0.1'),
-                                          ('0.1.0', 'branch', 'main')]:
+                                          ('0.1.0', 'branch', 'main'),
+                                          ('0.1.0-1', 'branch', 'main')]:
             with self.assertRaises(ValueError):
                 resolve(source, ref_type, ref_name)
 
@@ -116,7 +118,9 @@ class ChartPublicationTests(unittest.TestCase):
         resolve = script('chart_version').resolve
         self.assertEqual(resolve('0.1.0', 'tag', 'v0.1.0'), '0.1.0')
         self.assertEqual(resolve('0.1.0', 'tag', '0.1.0'), '0.1.0')
+        self.assertEqual(resolve('0.1.0-1', 'tag', '0.1.0-1'), '0.1.0-1')
         for source, ref in [('0.1.0-develop', 'v0.1.0'), ('0.1.0', 'v0.2.0'),
+                            ('0.1.0-1-develop', '0.1.0-1'), ('0.1.0-1', '0.1.0'),
                             ('0.1.0', 'release-0.1.0')]:
             with self.assertRaises(ValueError):
                 resolve(source, 'tag', ref)
@@ -220,6 +224,12 @@ class DevelopmentAliasTests(unittest.TestCase):
         self.assertEqual(json.loads(observed[2][2]), {'name': '0.0.0'})
         authorization = 'Basic ' + base64.b64encode(b'synthetic-user:synthetic-password').decode()
         self.assertTrue(all(request[3] == authorization for request in observed))
+        self.assertEqual(pending, [])
+
+    def test_chart_only_development_version_can_take_the_alias(self):
+        responses = [(200, {'digest': SIGNED_DIGEST}), (200, {'digest': SIGNED_DIGEST})]
+        with harbor_fixture(self.module, responses) as (client, _, pending):
+            self.update(client, version='0.1.0-1-develop')
         self.assertEqual(pending, [])
 
     def test_existing_alias_moves_only_the_development_tag(self):
@@ -402,7 +412,7 @@ class DevelopmentAliasTests(unittest.TestCase):
 
     def test_forbidden_refs_versions_and_digests_make_no_requests(self):
         invalid = [{'event_name': 'pull_request'}, {'ref_type': 'tag'},
-                   {'ref_name': 'feature'}, {'version': '0.1.0'}, {'version': '0.0.0'},
+                   {'ref_name': 'feature'}, {'version': '0.1.0'}, {'version': '0.1.0-1'}, {'version': '0.0.0'},
                    {'version': '0.1.0-develop.abcdef0'}, {'version': '0.1.0-develop.' + 'c' * 40},
                    {'digest': 'sha256:broken'}, {'digest': 'https://registry.invalid'},
                    {'digest': SIGNED_DIGEST + '/tags'}]
@@ -446,7 +456,7 @@ class PublicationWorkflowTests(unittest.TestCase):
                 (root / 'deploy/scripts/chart_version.py').read_bytes())
             chart = checkout / 'deploy/charts/mcp-server/Chart.yaml'
             chart.parent.mkdir(parents=True)
-            chart.write_text('apiVersion: v2\nname: mcp-server\nversion: 0.1.0-develop\n', encoding='utf-8')
+            chart.write_text('apiVersion: v2\nname: mcp-server\nversion: 0.1.0-1-develop\n', encoding='utf-8')
             # Only the version script runs for real; the dependency build, tests and lint are left out.
             install_stubs(temp / 'bin', {
                 'helm': """
@@ -467,10 +477,11 @@ if sys.argv[1] == 'deploy/scripts/chart_version.py':
             self.assertEqual(result.returncode, 0, result.stderr)
             outputs = dict(line.split('=', 1) for line in output.read_text().splitlines())
             events = [json.loads(line) for line in log.read_text().splitlines()]
-        self.assertEqual(outputs, {'archive': 'dist/mcp-server-0.1.0-develop.tgz', 'version': '0.1.0-develop'})
+        self.assertEqual(outputs, {'archive': 'dist/mcp-server-0.1.0-1-develop.tgz',
+                                   'version': '0.1.0-1-develop'})
         self.assertEqual([event['action'] for event in events], ['package'])
         args = events[0]['arguments']
-        self.assertEqual(args[args.index('--version') + 1], '0.1.0-develop')
+        self.assertEqual(args[args.index('--version') + 1], '0.1.0-1-develop')
 
     def publish(self, *, event_name='push', ref_type='branch', ref_name='main', failure='', main_head='c' * 40):
         root = Path(__file__).resolve().parents[2]

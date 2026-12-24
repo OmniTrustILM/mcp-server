@@ -113,7 +113,7 @@ def _publish_alias(client, previous, digest):
 def update_alias(*, event_name, ref_type, ref_name, version, digest, client):
     if event_name not in ('push', 'workflow_dispatch') or (ref_type, ref_name) != ('branch', 'main'):
         raise PublicationError('The development alias is restricted to main branch publication')
-    if not re.fullmatch(r'\d+\.\d+\.\d+-develop', version):
+    if not re.fullmatch(r'\d+\.\d+\.\d+(-\d+)?-develop', version):
         raise PublicationError('The development alias requires a development chart version')
     if not DIGEST.fullmatch(digest):
         raise PublicationError('The development alias requires a sha256 artifact digest')

@@ -1,6 +1,6 @@
 """Shared MCP deployment boundaries, rendered without cluster access.
 
-Only the opt-in baseline test pulls the ilm-lib dependency from the registry.
+Only the opt-in baseline test pulls the library chart from the registry.
 """
 import base64
 import copy

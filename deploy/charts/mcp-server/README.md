@@ -18,7 +18,7 @@ chart derives most of its settings from the ILM chart's globals; see [Umbrella m
 | `image.registry` / `repository` / `name` | Application image location |
 | `image.tag` | Image tag; empty falls back to `Chart.AppVersion` |
 | `image.digest` | Optional `sha256` digest, taking precedence over the tag; pin the reviewed image for shared deployments |
-| `global.image.registry` / `repository` / `pullSecrets` | Umbrella image overrides and pull secrets, merged by `ilm-lib` |
+| `global.image.registry` / `repository` / `pullSecrets` | Umbrella image overrides and pull secrets, merged by `chart-lib` |
 | `apiUrl` | Required ILM API base including `/api`; HTTPS, or HTTP with `security.allowHttpBackchannel` |
 | `access` / `toolsets` | Operator tool ceiling; default `read-only` / `all` |
 | `security.issuer` | Required exact external token issuer |
@@ -103,7 +103,7 @@ hosts itself.
 
 ## Deployment customization
 
-The chart follows the ILM application-chart conventions and pins the published `ilm-lib` library at `1.4.2-1`.
+The chart follows the ILM application-chart conventions and pins the published `chart-lib` library at `2.0.0`.
 
 | Value | Purpose |
 | --- | --- |

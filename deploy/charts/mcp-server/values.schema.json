@@ -492,7 +492,7 @@
         "type": "object"
       }
     },
-    "ilm-lib": {
+    "chart-lib": {
       "type": "object"
     }
   },
