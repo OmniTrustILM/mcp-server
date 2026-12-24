@@ -28,5 +28,3 @@ docs/superpowers/
 # Local Python validation artifacts
 __pycache__/
 *.pyc
-.coverage*
-!.coveragerc
