@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: '3.15'
 
-      - name: Verify chart scripts with coverage
+      - name: Test chart rendering with coverage
         run: |
           python -m pip install --require-hashes --only-binary=:all: -r deploy/tests/requirements.txt
           helm dependency build deploy/charts/mcp-server

@@ -962,6 +962,17 @@ class SharedMcpChartTests(unittest.TestCase):
                     obj['metadata']['labels'].pop('helm.sh/chart')
                 self.assertEqual(current, baseline)
 
+    def test_long_chart_version_keeps_kubernetes_labels_valid(self):
+        with tempfile.TemporaryDirectory(prefix='ilm-mcp-chart-package-') as temp:
+            version = '0.1.0-develop.' + 'a' * 40
+            subprocess.run([os.environ.get('HELM_BIN', 'helm'), 'package',
+                            str(ROOT / 'deploy/charts/mcp-server'),
+                            '--version', version, '--destination', temp],
+                           check=True, capture_output=True, text=True)
+            objects = render_path(Path(temp) / f'mcp-server-{version}.tgz', configured_values())
+        for obj in objects:
+            self.assertLessEqual(len(obj['metadata']['labels']['helm.sh/chart']), 63)
+
 
 if __name__ == '__main__':
     unittest.main()
