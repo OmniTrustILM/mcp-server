@@ -16,4 +16,4 @@ keywords: [ilm, mcp, oauth]
 dependencies:
   - name: chart-lib
     repository: oci://hub.omnitrustregistry.com/ilm-helm
-    version: 2.0.0
+    version: 2.1.0
