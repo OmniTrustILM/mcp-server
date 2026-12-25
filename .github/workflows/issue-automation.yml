@@ -60,24 +60,24 @@ jobs:
 
       - name: Add to project
         if: github.event.action == 'opened'
-        uses: OmniTrustILM/.github/.github/actions/auto-add-to-project@issue-automation-v1
+        uses: OmniTrustILM/.github/.github/actions/auto-add-to-project@c89a3ffb3c9505e6bf45141297443aa926dd14f0 # issue-automation-v1
         with:
           github-token: ${{ steps.token-narrow.outputs.token }}
 
       - name: Set fields from form
         if: ${{ !cancelled() && github.event.action == 'opened' }}
-        uses: OmniTrustILM/.github/.github/actions/auto-set-fields-from-form@issue-automation-v1
+        uses: OmniTrustILM/.github/.github/actions/auto-set-fields-from-form@c89a3ffb3c9505e6bf45141297443aa926dd14f0 # issue-automation-v1
         with:
           github-token: ${{ steps.token-narrow.outputs.token }}
 
       - name: Propagate fields from parent
         if: ${{ !cancelled() && github.event.action == 'opened' }}
-        uses: OmniTrustILM/.github/.github/actions/version-propagation@issue-automation-v1
+        uses: OmniTrustILM/.github/.github/actions/version-propagation@c89a3ffb3c9505e6bf45141297443aa926dd14f0 # issue-automation-v1
         with:
           github-token: ${{ steps.token-broad.outputs.token }}
 
       - name: Post reopen comment and clear Reopen Reason
         if: github.event.action == 'reopened'
-        uses: OmniTrustILM/.github/.github/actions/reopen-tracking@issue-automation-v1
+        uses: OmniTrustILM/.github/.github/actions/reopen-tracking@c89a3ffb3c9505e6bf45141297443aa926dd14f0 # issue-automation-v1
         with:
           github-token: ${{ steps.token-narrow.outputs.token }}

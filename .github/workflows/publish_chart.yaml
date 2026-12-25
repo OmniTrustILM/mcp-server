@@ -22,7 +22,7 @@ jobs:
   publish:
     # Manual dispatch from feature branches cannot access publication credentials.
     if: github.ref == 'refs/heads/main' || github.ref_type == 'tag'
-    uses: OmniTrustILM/.github/.github/workflows/charts-publish.yml@main
+    uses: OmniTrustILM/.github/.github/workflows/charts-publish.yml@627f65196403f1095be244c3a9b4b2d4ae538da7 # main
     secrets:
       HELM_USERNAME: ${{ secrets.CONTAINER_REGISTRY_USERNAME }}
       HELM_PASSWORD: ${{ secrets.CONTAINER_REGISTRY_PASSWORD }}

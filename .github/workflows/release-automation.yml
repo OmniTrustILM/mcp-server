@@ -33,6 +33,6 @@ jobs:
           repositories: ${{ github.event.repository.name }}
 
       - name: Stamp Version on un-tagged Done issues
-        uses: OmniTrustILM/.github/.github/actions/post-release-stamping@release-automation-v1
+        uses: OmniTrustILM/.github/.github/actions/post-release-stamping@c89a3ffb3c9505e6bf45141297443aa926dd14f0 # release-automation-v1
         with:
           github-token: ${{ steps.app-token.outputs.token }}
