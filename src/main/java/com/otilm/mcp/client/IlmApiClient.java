@@ -14,8 +14,6 @@ import com.otilm.api.model.client.dashboard.StatisticsDto;
 import com.otilm.api.model.client.notification.NotificationProfileDetailDto;
 import com.otilm.api.model.client.notification.NotificationProfileRequestDto;
 import com.otilm.api.model.client.notification.NotificationProfileResponseDto;
-import com.otilm.api.model.client.signing.profile.SigningProfileDto;
-import com.otilm.api.model.client.signing.profile.SigningProfileListDto;
 import com.otilm.api.model.client.signing.protocols.tsp.TspProfileListDto;
 import com.otilm.api.model.common.PaginationResponseDto;
 import com.otilm.api.model.common.UuidDto;
@@ -47,7 +45,6 @@ import com.otilm.api.model.core.secret.SecretDto;
 import com.otilm.api.model.core.secret.SecretVersionDto;
 import com.otilm.api.model.core.settings.EventSettingsDto;
 import com.otilm.api.model.core.settings.EventsSettingsDto;
-import com.otilm.api.model.core.signing.signingrecord.SigningRecordListDto;
 import com.otilm.api.model.core.vault.VaultInstanceDto;
 import com.otilm.api.model.core.vaultprofile.VaultProfileDto;
 import com.otilm.api.model.core.workflows.ActionDetailDto;
@@ -362,7 +359,7 @@ public class IlmApiClient {
 
     // ---- Signing endpoints ----
 
-    public PaginationResponseDto<SigningProfileListDto> searchSigningProfiles(SearchRequestDto request) {
+    public PaginationResponseDto<SigningProfileListItem> searchSigningProfiles(SearchRequestDto request) {
         logger.debug("Searching signing profiles");
         return restClient
                 .post()
@@ -373,12 +370,12 @@ public class IlmApiClient {
                 });
     }
 
-    public SigningProfileDto getSigningProfile(String uuid) {
+    public SigningProfileDetail getSigningProfile(String uuid) {
         logger.debug("Fetching signing profile {}", uuid);
-        return restClient.get().uri("/v1/signingProfiles/{uuid}", uuid).retrieve().body(SigningProfileDto.class);
+        return restClient.get().uri("/v1/signingProfiles/{uuid}", uuid).retrieve().body(SigningProfileDetail.class);
     }
 
-    public PaginationResponseDto<SigningRecordListDto> searchSigningRecords(SearchRequestDto request) {
+    public PaginationResponseDto<SigningRecordListItem> searchSigningRecords(SearchRequestDto request) {
         logger.debug("Searching signing records");
         return restClient
                 .post()

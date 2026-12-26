@@ -6,8 +6,12 @@ import com.otilm.mcp.IlmTestSupport;
 import com.otilm.mcp.client.ConfigurationApiClient;
 import com.otilm.mcp.client.IlmApiClient;
 import com.otilm.mcp.tool.SigningConfigurationTool;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
@@ -38,6 +42,7 @@ class SigningConfigurationTest {
     static final String SIGNED_LEVEL = "\"level\":\"signed\"";
     static final String TIMESTAMPED_LEVEL = "\"level\":\"timestamped\",\"timestampSource\":{\"type\":\"internal\",\"signingProfile\":{\"uuid\":\""
             + TSP + "\"}}";
+    static final String NO_FORMATTING_ATTRIBUTES = formattingAttributes("[]", "[]");
     private SigningConfigurationTool tool;
 
     @BeforeEach
@@ -227,8 +232,8 @@ class SigningConfigurationTest {
     @Test
     void modernContentFormattingAndRecordPolicyAreEncodedWithOwnedSchemas() {
         stubFor(get(urlEqualTo(BASE + "/signatureFormattingConnectors/" + CONNECTOR
-                + "/contentSigningFormattingAttributes?family=pades&level=signed"))
-                .willReturn(okJson(EntityLocationConfigurationTest.SCHEMA)));
+                + "/contentSigningAttributes?family=pades&level=signed"))
+                .willReturn(okJson(formattingAttributes(EntityLocationConfigurationTest.SCHEMA, "[]"))));
         stubFor(post(urlEqualTo(BASE)).willReturn(okJson("{\"uuid\":\"" + PROFILE + "\",\"version\":1}")));
         assertThat(tool.getSigningFormattingAttributes(CONNECTOR, "pades", "signed", null)).contains("path");
         assertThat(tool
@@ -282,8 +287,8 @@ class SigningConfigurationTest {
     @Test
     void formattingDiscoveryRequiresFamilyWhenOnlyLevelIsSupplied() {
         assertThat(tool.getSigningFormattingAttributes(CONNECTOR, null, "signed", null))
-                .contains("Signature family must use a supported code.");
-        verify(0, getRequestedFor(urlMatching(".*/contentSigningFormattingAttributes.*")));
+                .contains("Signature family is required");
+        verify(0, getRequestedFor(urlMatching(".*/contentSigningAttributes.*")));
     }
 
     @Test
@@ -297,7 +302,8 @@ class SigningConfigurationTest {
                         + "\"},\"signatureFormattingConnectorAttributes\":[],\"timestampSource\":{\"type\":\"internal\",\"signingProfile\":{\"uuid\":\""
                         + TSP + "\"}}},\"customAttributes\":[]}")));
         stubFor(get(urlEqualTo(BASE + "/signatureFormattingConnectors/" + CONNECTOR
-                + "/contentSigningFormattingAttributes?family=pades&level=timestamped")).willReturn(okJson("[]")));
+                + "/contentSigningAttributes?family=pades&level=timestamped"))
+                .willReturn(okJson(NO_FORMATTING_ATTRIBUTES)));
         stubFor(put(urlEqualTo(BASE + "/" + PROFILE))
                 .willReturn(okJson("{\"uuid\":\"" + PROFILE + "\",\"version\":2}")));
         assertThat(tool.updateSigningProfile(PROFILE, "{\"description\":\"updated\"}")).contains(PROFILE);
@@ -305,20 +311,303 @@ class SigningConfigurationTest {
                 .withRequestBody(matchingJsonPath("$.workflow.timestampSource.signingProfileUuid", equalTo(TSP))));
     }
 
-    /**
-     * Stubs a stored content-signing profile and the signed level's formatting attributes, the level every caller
-     * saves.
-     */
-    private static void stubContentSigningProfile(String storedLevel, String recordPolicy) {
+    @ParameterizedTest
+    @CsvSource({"document_signing,pades", "code_signing,authenticode", "custom_signing,mrtd-sod"})
+    void createsAProfileOfEachWorkflowType_whenIlmIsAtLeast222(String workflowType, String family) {
+        // given
+        IlmTestSupport.stubIlmVersion("2.22.0");
+        stubFor(get(urlEqualTo(BASE + "/signatureFormattingConnectors/" + CONNECTOR
+                + "/contentSigningAttributes?family=" + family + "&level=signed"))
+                .willReturn(okJson(NO_FORMATTING_ATTRIBUTES)));
+        stubFor(post(urlEqualTo(BASE)).willReturn(okJson("{\"uuid\":\"" + PROFILE + "\",\"version\":1}")));
+
+        // when
+        String answer = tool.createSigningProfile(managedProfile(workflowType, family));
+
+        // then
+        assertThat(answer).contains(PROFILE);
+        verify(postRequestedFor(urlEqualTo(BASE))
+                .withRequestBody(matchingJsonPath("$.workflow.type", equalTo(workflowType)))
+                .withRequestBody(matchingJsonPath("$.workflow.family", equalTo(family))));
+    }
+
+    @Test
+    void keepsTheWorkflow_whenAnUnrelatedUpdateMeetsACustomSigningProfile() {
+        // given
+        IlmTestSupport.stubIlmVersion("2.22.0");
+        stubSigningProfile("custom_signing", "mrtd-sod", SIGNED_LEVEL, "{\"recordingEnabled\":false}");
+        stubFor(put(urlEqualTo(BASE + "/" + PROFILE)).willReturn(okJson("{\"uuid\":\"" + PROFILE + "\"}")));
+
+        // when
+        String answer = tool.updateSigningProfile(PROFILE, "{\"description\":\"updated\"}");
+
+        // then
+        assertThat(answer).contains(PROFILE);
+        verify(putRequestedFor(urlEqualTo(BASE + "/" + PROFILE))
+                .withRequestBody(matchingJsonPath("$.workflow.type", equalTo("custom_signing")))
+                .withRequestBody(matchingJsonPath("$.workflow.family", equalTo("mrtd-sod"))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"document_signing", "code_signing", "custom_signing"})
+    void refusesTheWorkflowType_whenIlmIsOlderThan222(String workflowType) {
+        // when
+        String saved = tool.createSigningProfile(managedProfile(workflowType, "pades"));
+        String protocols = tool.getSigningProtocols(workflowType);
+        String certificates = tool.getSigningCertificates(workflowType);
+
+        // then
+        assertThat(List.of(saved, protocols, certificates)).allSatisfy(answer -> assertThat(answer).contains("2.22"));
+        verify(0, postRequestedFor(urlEqualTo(BASE)));
+        verify(0, getRequestedFor(urlEqualTo(BASE + "/certificates/" + CERTIFICATE + "/signatureAttributes")));
+    }
+
+    @Test
+    void readsProtocolsAndCertificatesOfAWorkflowType_whenIlmIsAtLeast222() {
+        // given
+        IlmTestSupport.stubIlmVersion("2.22.0");
+        stubFor(get(urlEqualTo(BASE + "/supportedProtocols?signingWorkflowType=document_signing"))
+                .willReturn(okJson("[\"ilm_native\"]")));
+        stubFor(get(urlEqualTo(BASE + "/signingCertificates?signingWorkflowType=document_signing"))
+                .willReturn(okJson("[{\"uuid\":\"" + CERTIFICATE + "\"}]")));
+
+        // when
+        String protocols = tool.getSigningProtocols("document_signing");
+        String certificates = tool.getSigningCertificates("document_signing");
+
+        // then
+        assertThat(protocols).contains("ilm_native");
+        assertThat(certificates).contains(CERTIFICATE);
+    }
+
+    @Test
+    void offersTheChoicesOfACallback_whenASigningRequestAttributeDeclaresOne() {
+        // given
+        String interfaceUuid = "00000000-0000-4000-8000-000000000915";
+        String definition = """
+                [{"uuid":"00000000-0000-4000-8000-000000000916","name":"option","type":"data","contentType":"string",
+                  "version":3,"properties":{"label":"Option","list":true},"attributeCallback":{"dependsOn":[]}}]
+                """;
+        stubFor(get(urlEqualTo(BASE + "/signatureFormattingConnectors/" + CONNECTOR
+                + "/contentSigningAttributes?family=pades&level=signed"))
+                .willReturn(okJson(formattingAttributes("[]", definition))));
+        stubFor(get(urlEqualTo("/v2/connectors/" + CONNECTOR))
+                .willReturn(okJson(
+                        "{\"interfaces\":[{\"uuid\":\"" + interfaceUuid + "\",\"code\":\"signatureFormatting\"}]}")));
+        stubFor(post(urlEqualTo("/v2/connectors/" + CONNECTOR + "/callback"))
+                .willReturn(okJson("[{\"reference\":\"offered-choice\",\"data\":\"offered-choice\"}]")));
+
+        // when
+        String settings = tool.getSigningFormattingAttributes(CONNECTOR, "pades", "signed", null);
+
+        // then
+        assertThat(settings).contains("offered-choice");
+        verify(postRequestedFor(urlEqualTo("/v2/connectors/" + CONNECTOR + "/callback"))
+                .withRequestBody(matchingJsonPath("$.interfaceUuid", equalTo(interfaceUuid))));
+    }
+
+    @Test
+    void listsProfileAndRequestAttributes_whenTheConnectorDeclaresBoth() {
+        // given
+        String requestAttribute = EntityLocationConfigurationTest.SCHEMA.replace("\"path\"", "\"reason\"");
+        stubFor(get(urlEqualTo(BASE + "/signatureFormattingConnectors/" + CONNECTOR
+                + "/contentSigningAttributes?family=pades&level=signed"))
+                .willReturn(okJson(formattingAttributes(EntityLocationConfigurationTest.SCHEMA, requestAttribute))));
+
+        // when
+        String settings = tool.getSigningFormattingAttributes(CONNECTOR, "pades", "signed", null);
+
+        // then
+        assertThat(settings).contains("path", "reason");
+    }
+
+    @Test
+    void keepsTheAllowedRequestAttributes_whenAnUnrelatedUpdateMeetsADocumentSigningProfile() {
+        // given
+        IlmTestSupport.stubIlmVersion("2.22.0");
+        stubSigningProfile("document_signing", "pades",
+                SIGNED_LEVEL + ",\"allowedSigningRequestAttributes\":[\"location\"]", "{\"recordingEnabled\":false}");
+        stubFor(put(urlEqualTo(BASE + "/" + PROFILE)).willReturn(okJson("{\"uuid\":\"" + PROFILE + "\"}")));
+
+        // when
+        String answer = tool.updateSigningProfile(PROFILE, "{\"description\":\"updated\"}");
+
+        // then
+        assertThat(answer).contains(PROFILE);
+        verify(putRequestedFor(urlEqualTo(BASE + "/" + PROFILE))
+                .withRequestBody(
+                        matchingJsonPath("$.workflow.allowedSigningRequestAttributes", equalToJson("[\"location\"]"))));
+    }
+
+    @Test
+    void savesTheAllowedRequestAttributes_whenTheCallerNamesThem() {
+        // given
+        IlmTestSupport.stubIlmVersion("2.22.0");
+        stubSigningProfile("document_signing", "pades", SIGNED_LEVEL, "{\"recordingEnabled\":false}");
+        stubFor(put(urlEqualTo(BASE + "/" + PROFILE)).willReturn(okJson("{\"uuid\":\"" + PROFILE + "\"}")));
+
+        // when
+        tool.updateSigningProfile(PROFILE, "{\"workflow\":{\"allowedSigningRequestAttributes\":[\"reason\"]}}");
+
+        // then
+        verify(putRequestedFor(urlEqualTo(BASE + "/" + PROFILE))
+                .withRequestBody(
+                        matchingJsonPath("$.workflow.allowedSigningRequestAttributes", equalToJson("[\"reason\"]"))));
+    }
+
+    @Test
+    void keepsTheCertificateRequirements_whenAnUnrelatedUpdateMeetsARawSigningProfile() {
+        // given
+        String workflow = "{\"type\":\"raw_signing\",\"requireNonRepudiation\":true,\"requiredExtendedKeyUsageOids\":[\"1.3.6.1.5.5.7.3.36\"]}";
         stubFor(get(urlEqualTo(BASE + "/" + PROFILE))
                 .willReturn(okJson(
                         "{\"name\":\"profile\",\"signingScheme\":{\"signingScheme\":\"managed\",\"managedSigningType\":\"static_key\",\"certificateUuid\":\""
-                                + CERTIFICATE
-                                + "\",\"signingOperationAttributes\":[]},\"workflow\":{\"type\":\"content_signing\",\"family\":\"pades\","
-                                + storedLevel + ",\"signatureFormattingConnectorUuid\":\"" + CONNECTOR
+                                + CERTIFICATE + "\",\"signingOperationAttributes\":[]},\"workflow\":" + workflow
+                                + ",\"customAttributes\":[]}")));
+        stubFor(put(urlEqualTo(BASE + "/" + PROFILE)).willReturn(okJson("{\"uuid\":\"" + PROFILE + "\"}")));
+
+        // when
+        String answer = tool.updateSigningProfile(PROFILE, "{\"description\":\"updated\"}");
+
+        // then
+        assertThat(answer).contains(PROFILE);
+        verify(putRequestedFor(urlEqualTo(BASE + "/" + PROFILE))
+                .withRequestBody(matchingJsonPath("$.workflow", equalToJson(workflow))));
+    }
+
+    @Test
+    void namesTheReplacingTypes_whenContentSigningIsRequestedFromIlm222() {
+        // given
+        IlmTestSupport.stubIlmVersion("2.22.0");
+
+        // when
+        String saved = tool.createSigningProfile(managedProfile("content_signing", "pades"));
+        String protocols = tool.getSigningProtocols("content_signing");
+        String certificates = tool.getSigningCertificates("content_signing");
+
+        // then
+        assertThat(List.of(saved, protocols, certificates))
+                .allSatisfy(
+                        answer -> assertThat(answer).contains("document_signing", "code_signing", "custom_signing"));
+        verify(0, postRequestedFor(urlEqualTo(BASE)));
+        verify(0, getRequestedFor(urlMatching(".*signingWorkflowType=content_signing")));
+    }
+
+    @Test
+    void refusesAnUnknownWorkflowType_beforeAskingIlm() {
+        // when
+        String saved = tool.createSigningProfile(managedProfile("email_signing", "pades"));
+        String protocols = tool.getSigningProtocols("email_signing");
+
+        // then
+        assertThat(List.of(saved, protocols))
+                .allSatisfy(answer -> assertThat(answer).contains("Signing workflow type must use a supported code."));
+        verify(0, postRequestedFor(urlEqualTo(BASE)));
+        verify(0, getRequestedFor(urlMatching(".*supportedProtocols.*")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"document_signing", "code_signing", "custom_signing"})
+    void refusesATimestampSourceThatDoesNotFitTheLevel(String workflowType) {
+        // given
+        IlmTestSupport.stubIlmVersion("2.22.0");
+        String signed = managedProfile(workflowType, "pades");
+        String source = "\"timestampSource\":{\"type\":\"internal\",\"signingProfileUuid\":\"" + TSP + "\"}";
+
+        // when
+        String signedWithSource = tool.createSigningProfile(signed.replace(SIGNED_LEVEL, SIGNED_LEVEL + "," + source));
+        String timestampedWithoutSource = tool
+                .createSigningProfile(signed.replace(SIGNED_LEVEL, "\"level\":\"timestamped\""));
+
+        // then
+        assertThat(signedWithSource).contains("Signed level must omit timestampSource.");
+        assertThat(timestampedWithoutSource).contains("Timestamped levels require an internal timestampSource.");
+        verify(0, postRequestedFor(urlEqualTo(BASE)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"document_signing", "code_signing", "custom_signing"})
+    void refusesAManagedWorkflowWithoutFamilyOrLevel(String workflowType) {
+        // given
+        IlmTestSupport.stubIlmVersion("2.22.0");
+        String complete = managedProfile(workflowType, "pades");
+
+        // when
+        String withoutFamily = tool.createSigningProfile(complete.replace("\"family\":\"pades\",", ""));
+        String withoutLevel = tool.createSigningProfile(complete.replace("," + SIGNED_LEVEL, ""));
+
+        // then
+        assertThat(withoutFamily).contains("Signature family is required");
+        assertThat(withoutLevel).contains("Signature level must use a supported code.");
+        verify(0, getRequestedFor(urlMatching(".*/contentSigningAttributes.*")));
+        verify(0, postRequestedFor(urlEqualTo(BASE)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"long_term", "archival"})
+    void refusesALevelIlmDoesNotOffer(String level) {
+        // when
+        String answer = tool.getSigningFormattingAttributes(CONNECTOR, "pades", level, null);
+
+        // then
+        assertThat(answer).contains("Signature level must use a supported code.");
+        verify(0, getRequestedFor(urlMatching(".*/contentSigningAttributes.*")));
+    }
+
+    @Test
+    void refusesANewWorkflowTypeOnUpdate_beforeReadingTheProfile_whenIlmIsOlderThan222() {
+        // when
+        String answer = tool.updateSigningProfile(PROFILE, "{\"workflow\":{\"type\":\"document_signing\"}}");
+
+        // then
+        assertThat(answer).contains("2.22");
+        verify(0, getRequestedFor(urlEqualTo(BASE + "/" + PROFILE)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PADES", "9pades", "pades&level=archival"})
+    void refusesAMalformedFamilyCode_beforeReadingFormattingAttributes(String family) {
+        // when
+        String answer = tool.getSigningFormattingAttributes(CONNECTOR, family, "signed", null);
+
+        // then
+        assertThat(answer).contains("Signature family must be a signature family code");
+        verify(0, getRequestedFor(urlMatching(".*/contentSigningAttributes.*")));
+    }
+
+    private static String formattingAttributes(String profileAttributes, String requestAttributes) {
+        return "{\"signingProfileAttributes\":%s,\"signingRequestAttributes\":%s}"
+                .formatted(profileAttributes, requestAttributes);
+    }
+
+    private static String managedProfile(String workflowType, String family) {
+        return """
+                {"name":"profile",
+                 "signingScheme":{"signingScheme":"managed","managedSigningType":"static_key","certificateUuid":"%s"},
+                 "workflow":{"type":"%s","signatureFormattingConnectorUuid":"%s","family":"%s","level":"signed"}}"""
+                .formatted(CERTIFICATE, workflowType, CONNECTOR, family);
+    }
+
+    private static void stubContentSigningProfile(String storedLevel, String recordPolicy) {
+        stubSigningProfile("content_signing", "pades", storedLevel, recordPolicy);
+    }
+
+    /**
+     * Stubs a stored profile that signs content and the signed level's formatting attributes, the level every caller
+     * saves.
+     */
+    private static void stubSigningProfile(String workflowType, String family, String storedLevel,
+            String recordPolicy) {
+        stubFor(get(urlEqualTo(BASE + "/" + PROFILE))
+                .willReturn(okJson(
+                        "{\"name\":\"profile\",\"signingScheme\":{\"signingScheme\":\"managed\",\"managedSigningType\":\"static_key\",\"certificateUuid\":\""
+                                + CERTIFICATE + "\",\"signingOperationAttributes\":[]},\"workflow\":{\"type\":\""
+                                + workflowType + "\",\"family\":\"" + family + "\"," + storedLevel
+                                + ",\"signatureFormattingConnectorUuid\":\"" + CONNECTOR
                                 + "\",\"signatureFormattingConnectorAttributes\":[]},\"recordPolicy\":" + recordPolicy
                                 + ",\"customAttributes\":[]}")));
         stubFor(get(urlEqualTo(BASE + "/signatureFormattingConnectors/" + CONNECTOR
-                + "/contentSigningFormattingAttributes?family=pades&level=signed")).willReturn(okJson("[]")));
+                + "/contentSigningAttributes?family=" + family + "&level=signed"))
+                .willReturn(okJson(NO_FORMATTING_ATTRIBUTES)));
     }
 }

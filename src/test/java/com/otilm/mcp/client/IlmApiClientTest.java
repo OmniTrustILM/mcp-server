@@ -7,11 +7,8 @@ import com.otilm.api.model.client.certificate.SearchRequestDto;
 import com.otilm.api.model.client.cryptography.CryptographicKeyResponseDto;
 import com.otilm.api.model.client.dashboard.CryptographicAssetStatisticsDto;
 import com.otilm.api.model.client.dashboard.StatisticsDto;
-import com.otilm.api.model.client.signing.profile.SigningProfileDto;
-import com.otilm.api.model.client.signing.profile.SigningProfileListDto;
 import com.otilm.api.model.client.signing.profile.scheme.SigningScheme;
 import com.otilm.api.model.client.signing.profile.scheme.StaticKeyManagedSigningDto;
-import com.otilm.api.model.client.signing.profile.workflow.SigningWorkflowType;
 import com.otilm.api.model.client.signing.protocols.tsp.TspProfileListDto;
 import com.otilm.api.model.common.PaginationResponseDto;
 import com.otilm.api.model.core.cbom.CbomAssetSyncState;
@@ -29,7 +26,6 @@ import com.otilm.api.model.core.info.CoreInfoResponseDto;
 import com.otilm.api.model.core.secret.SecretDetailDto;
 import com.otilm.api.model.core.secret.SecretDto;
 import com.otilm.api.model.core.signing.SigningProtocol;
-import com.otilm.api.model.core.signing.signingrecord.SigningRecordListDto;
 import com.otilm.api.model.core.vault.VaultInstanceDto;
 import com.otilm.api.model.core.vaultprofile.VaultProfileDto;
 import com.otilm.mcp.IlmTestSupport;
@@ -484,10 +480,10 @@ class IlmApiClientTest {
     void searchSigningProfiles_readsPage() {
         stubFor(post(urlEqualTo("/v1/signingProfiles/list")).willReturn(okJson(fixture("signing-profiles"))));
 
-        PaginationResponseDto<SigningProfileListDto> page = client.searchSigningProfiles(new SearchRequestDto());
+        PaginationResponseDto<SigningProfileListItem> page = client.searchSigningProfiles(new SearchRequestDto());
 
         assertThat(page.getTotalItems()).isEqualTo(98L);
-        assertThat(page.getItems().get(0).getSigningScheme()).isEqualTo(SigningScheme.MANAGED);
+        assertThat(page.getItems().get(0).signingScheme()).isEqualTo(SigningScheme.MANAGED);
     }
 
     @Test
@@ -495,20 +491,20 @@ class IlmApiClientTest {
         stubFor(get(urlEqualTo("/v1/signingProfiles/38f6e529-8123-4ead-a5f1-f3e65d8c06a9"))
                 .willReturn(okJson(fixture("signing-profile-static"))));
 
-        SigningProfileDto profile = client.getSigningProfile("38f6e529-8123-4ead-a5f1-f3e65d8c06a9");
+        SigningProfileDetail profile = client.getSigningProfile("38f6e529-8123-4ead-a5f1-f3e65d8c06a9");
 
-        assertThat(profile.getSigningScheme()).isInstanceOf(StaticKeyManagedSigningDto.class);
-        assertThat(profile.getWorkflow().getType()).isEqualTo(SigningWorkflowType.TIMESTAMPING);
+        assertThat(profile.signingScheme()).isInstanceOf(StaticKeyManagedSigningDto.class);
+        assertThat(profile.workflow().type()).isEqualTo("timestamping");
     }
 
     @Test
     void searchSigningRecords_readsPage() {
         stubFor(post(urlEqualTo("/v1/signingRecords")).willReturn(okJson(fixture("signing-records"))));
 
-        PaginationResponseDto<SigningRecordListDto> page = client.searchSigningRecords(new SearchRequestDto());
+        PaginationResponseDto<SigningRecordListItem> page = client.searchSigningRecords(new SearchRequestDto());
 
         assertThat(page.getTotalItems()).isEqualTo(147L);
-        assertThat(page.getItems().get(0).getProtocol()).isEqualTo(SigningProtocol.TSP);
+        assertThat(page.getItems().get(0).protocol()).isEqualTo(SigningProtocol.TSP);
     }
 
     @Test

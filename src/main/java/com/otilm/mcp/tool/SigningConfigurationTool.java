@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class SigningConfigurationTool {
+    private static final String WORKFLOW_TYPE = "Workflow code: timestamping, raw_signing or, from ILM 2.22, document_signing, code_signing or custom_signing; content_signing before ILM 2.22.";
     private final SigningConfigurationService service;
 
     public SigningConfigurationTool(SigningConfigurationService service) {
@@ -23,16 +24,14 @@ public class SigningConfigurationTool {
     @McpTool(name = "get_signing_protocols",
             description = "Discover protocols supported for a signing workflow; ILM 2.18+.",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true))
-    public String getSigningProtocols(@McpToolParam(
-            description = "Workflow code: timestamping, content_signing or raw_signing.") String workflowType) {
+    public String getSigningProtocols(@McpToolParam(description = WORKFLOW_TYPE) String workflowType) {
         return service.getSigningProtocols(workflowType);
     }
 
     @McpTool(name = "get_signing_certificates",
             description = "Discover certificates eligible for a signing workflow; ILM 2.18+. Metadata only.",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true))
-    public String getSigningCertificates(@McpToolParam(
-            description = "Workflow code: timestamping, content_signing or raw_signing.") String workflowType) {
+    public String getSigningCertificates(@McpToolParam(description = WORKFLOW_TYPE) String workflowType) {
         return service.getSigningCertificates(workflowType);
     }
 
@@ -45,15 +44,14 @@ public class SigningConfigurationTool {
     }
 
     @McpTool(name = "get_signing_formatting_attributes",
-            description = "Discover formatting schema; chooses the ILM 2.18 or 2.19+ route. Supplying family/level selects content formatting and requires ILM 2.21+.",
+            description = "Discover formatting schema; chooses the ILM 2.18 or 2.19+ route. For content formatting supply family and level together, which requires ILM 2.21+; for timestamping omit both.",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true))
     public String getSigningFormattingAttributes(
             @McpToolParam(description = "Provider connector UUID.") String connectorUuid,
             @McpToolParam(
-                    description = "Optional content signature family: pades, xades, cades or jades; requires ILM 2.21+.",
+                    description = "Signature family code the connector declares, such as pades; goes together with level.",
                     required = false) String family,
-            @McpToolParam(
-                    description = "Optional content signature level: signed, timestamped, long_term or archival; requires ILM 2.21+.",
+            @McpToolParam(description = "Signature level: signed or timestamped; goes together with family.",
                     required = false) String level,
             @McpToolParam(
                     description = "Optional JSON object of schema attribute names and values for callback resolution.",
@@ -62,7 +60,7 @@ public class SigningConfigurationTool {
     }
 
     @McpTool(name = "create_signing_profile",
-            description = "Create signing profile; ILM 2.18+. Configuration: name, signingScheme and workflow required; description, customAttributes, recordPolicy optional. Scheme uses managed/static_key certificateUuid, managed/one_time_key raProfileUuid/csrTemplateUuid/tokenProfileUuid, or delegated connectorUuid. Provider attributes are name-value objects. recordPolicy requires 2.19+; the content_signing workflow requires 2.21+.",
+            description = "Create signing profile; ILM 2.18+. Configuration: name, signingScheme and workflow required; description, customAttributes, recordPolicy optional. Scheme uses managed/static_key certificateUuid, managed/one_time_key raProfileUuid/csrTemplateUuid/tokenProfileUuid, or delegated connectorUuid. A managed document, code or custom signing workflow needs signatureFormattingConnectorUuid, family and level. Provider attributes are name-value objects. recordPolicy requires 2.19+; the document_signing, code_signing and custom_signing workflows require 2.22+; 2.21 has content_signing instead.",
             annotations = @McpTool.McpAnnotations(destructiveHint = false))
     public String createSigningProfile(@McpToolParam(
             description = "JSON configuration using the documented fields; omitted update values retain readable existing data. Protected replacements require fresh explicit input.") String configuration) {

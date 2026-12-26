@@ -5,6 +5,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @Service
@@ -45,13 +46,13 @@ public class SigningConfigurationServiceImpl implements SigningConfigurationServ
     @Override
     public String getSigningSchemes() {
         return run("retrieving signing schemes",
-                () -> "Signing schemes:\n- managed / static_key: certificateUuid and schema-driven signingOperationAttributes\n- managed / one_time_key: raProfileUuid, csrTemplateUuid, tokenProfileUuid\n- delegated: connectorUuid\nWorkflows: raw_signing, content_signing, timestamping. Provider operations remain subject to ILM authorization.\n");
+                () -> "Signing schemes:\n- managed / static_key: certificateUuid and schema-driven signingOperationAttributes\n- managed / one_time_key: raProfileUuid, csrTemplateUuid, tokenProfileUuid\n- delegated: connectorUuid\nWorkflows, named by workflow.type:\n- raw_signing\n- timestamping: a managed scheme also needs signatureFormattingConnectorUuid\n- document_signing, code_signing and custom_signing (ILM 2.22+), content_signing (ILM 2.21): a managed scheme also needs signatureFormattingConnectorUuid, family and level (signed or timestamped); level timestamped needs timestampSource with signingProfileUuid\nProvider operations remain subject to ILM authorization.\n");
     }
 
     @Override
     public String getSigningProtocols(String workflowType) {
         return run("retrieving signing protocols", () -> {
-            SigningConfigurationInput.workflowType(workflowType);
+            requireWorkflowType(workflowType);
             JsonNode protocols = client.get(BASE + "/supportedProtocols?signingWorkflowType={type}", workflowType);
             StringBuilder output = new StringBuilder("Supported signing protocols:\n");
             for (JsonNode protocol : protocols) {
@@ -67,7 +68,7 @@ public class SigningConfigurationServiceImpl implements SigningConfigurationServ
     @Override
     public String getSigningCertificates(String workflowType) {
         return run("retrieving signing certificates", () -> {
-            SigningConfigurationInput.workflowType(workflowType);
+            requireWorkflowType(workflowType);
             return ConfigurationSupport
                     .list("Eligible signing certificates",
                             client.get(BASE + "/signingCertificates?signingWorkflowType={type}", workflowType), "uuid",
@@ -103,18 +104,29 @@ public class SigningConfigurationServiceImpl implements SigningConfigurationServ
             require(IlmFeature.CONTENT_SIGNING);
             SigningConfigurationInput.family(family);
             SigningConfigurationInput.level(level);
-            definitions = client
+            definitions = profileAndRequestAttributes(client
                     .get(BASE
-                            + "/signatureFormattingConnectors/{uuid}/contentSigningFormattingAttributes?family={family}&level={level}",
-                            connectorUuid, family, level);
+                            + "/signatureFormattingConnectors/{uuid}/contentSigningAttributes?family={family}&level={level}",
+                            connectorUuid, family, level));
         } else if (older219()) {
             definitions = client.get(BASE + "/signatureFormatterConnectors/{uuid}/formatterAttributes", connectorUuid);
         } else {
             definitions = client
                     .get(BASE + "/signatureFormattingConnectors/{uuid}/formattingAttributes", connectorUuid);
         }
-        return resolveConnector(definitions, connectorUuid,
-                family == null ? "signatureFormatting" : family + "Formatting", values, existing);
+        return resolveConnector(definitions, connectorUuid, "signatureFormatting", values, existing);
+    }
+
+    /** A profile stores the values of both lists together. */
+    private static JsonNode profileAndRequestAttributes(JsonNode offered) {
+        ArrayNode definitions = ConfigurationAttributes.JSON.createArrayNode();
+        for (String list : new String[]{"signingProfileAttributes", "signingRequestAttributes"}) {
+            if (!offered.path(list).isArray()) {
+                throw new IllegalArgumentException("Invalid content formatting attributes response.");
+            }
+            offered.path(list).forEach(definitions::add);
+        }
+        return definitions;
     }
 
     private JsonNode resolveConnector(JsonNode definitions, String connectorUuid, String code, String values,
@@ -163,9 +175,7 @@ public class SigningConfigurationServiceImpl implements SigningConfigurationServ
                     throw new IllegalArgumentException("Signing record policy must be an object.");
                 }
             }
-            if (SigningConfigurationInput.contentSigning(body.path(WORKFLOW))) {
-                require(IlmFeature.CONTENT_SIGNING);
-            }
+            requireWorkflowFeatures(body.path(WORKFLOW));
             JsonNode existing = uuid == null
                     ? ConfigurationAttributes.JSON.createObjectNode()
                     : client.get(PROFILE, CryptoInput.uuid(uuid));
@@ -252,7 +262,8 @@ public class SigningConfigurationServiceImpl implements SigningConfigurationServ
                 .merge(supplied, existing, "type", SIGNATURE_FORMATTING_CONNECTOR_UUID,
                         SIGNATURE_FORMATTING_CONNECTOR_ATTRIBUTES, "qualifiedTimestamp", "timeQualityConfigurationUuid",
                         "defaultPolicyId", "allowedPolicyIds", "allowedDigestAlgorithms", "validateTokenSignature",
-                        FAMILY, LEVEL, TIMESTAMP_SOURCE, "requireNonRepudiation", "requiredExtendedKeyUsageOids");
+                        FAMILY, LEVEL, TIMESTAMP_SOURCE, "requireNonRepudiation", "requiredExtendedKeyUsageOids",
+                        SigningConfigurationInput.ALLOWED_SIGNING_REQUEST_ATTRIBUTES);
         SigningConfigurationInput.reference(workflow, existing, "signatureFormattingConnector");
         SigningConfigurationInput.reference(workflow, existing, "timeQualityConfiguration");
         if (!workflow.has(SIGNATURE_FORMATTING_CONNECTOR_UUID) && existing.has("signatureFormatterConnector")) {
@@ -262,13 +273,7 @@ public class SigningConfigurationServiceImpl implements SigningConfigurationServ
         }
         String type = workflow.path("type").asString("");
         SigningConfigurationInput.workflowType(type);
-        if (SigningConfigurationInput.contentSigning(workflow)) {
-            require(IlmFeature.CONTENT_SIGNING);
-        }
-        if (MANAGED.equals(scheme) && "content_signing".equals(type)) {
-            SigningConfigurationInput.family(workflow.path(FAMILY).asString(null));
-            SigningConfigurationInput.level(workflow.path(LEVEL).asString(null));
-        }
+        requireWorkflowFeatures(workflow);
         if (!supplied.has(TIMESTAMP_SOURCE)
                 && workflow.path(TIMESTAMP_SOURCE).path("signingProfile").path("uuid").isString()) {
             ObjectNode source = ConfigurationAttributes.JSON.createObjectNode();
@@ -374,6 +379,35 @@ public class SigningConfigurationServiceImpl implements SigningConfigurationServ
 
     private boolean older219() {
         return versions.unsupported(IlmFeature.SIGNING_RECORDS).isPresent();
+    }
+
+    private void requireWorkflowType(String workflowType) {
+        SigningConfigurationInput.workflowType(workflowType);
+        requireOffered(workflowType);
+    }
+
+    private void requireWorkflowFeatures(JsonNode workflow) {
+        String type = workflow.path("type").asString(null);
+        requireOffered(type);
+        if (SigningConfigurationInput.isReplacedContentSigning(type)
+                || SigningConfigurationInput.hasContentSigningOptions(workflow)) {
+            require(IlmFeature.CONTENT_SIGNING);
+        }
+        if (SigningConfigurationInput.hasCertificatePurposeOptions(workflow)) {
+            require(IlmFeature.CERTIFICATE_PURPOSE_REQUIREMENTS);
+        }
+    }
+
+    /** ILM 2.22 replaced content signing with document, code and custom signing. */
+    private void requireOffered(String workflowType) {
+        if (SigningConfigurationInput.replacesContentSigning(workflowType)) {
+            require(IlmFeature.DOCUMENT_CODE_AND_CUSTOM_SIGNING);
+        }
+        if (SigningConfigurationInput.isReplacedContentSigning(workflowType)
+                && versions.confirms(IlmFeature.DOCUMENT_CODE_AND_CUSTOM_SIGNING)) {
+            throw new IllegalArgumentException(
+                    "The connected ILM replaced content_signing; use document_signing, code_signing or custom_signing.");
+        }
     }
 
     private void require(IlmFeature feature) {

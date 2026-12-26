@@ -1,5 +1,6 @@
 package com.otilm.mcp.service;
 
+import com.otilm.api.model.common.validation.SignatureFamilyFormat;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -8,6 +9,7 @@ import tools.jackson.databind.node.ObjectNode;
 final class SigningConfigurationInput {
     private static final String ALLOWED_DIGEST_ALGORITHMS = "allowedDigestAlgorithms";
     private static final String ALLOWED_POLICY_IDS = "allowedPolicyIds";
+    static final String ALLOWED_SIGNING_REQUEST_ATTRIBUTES = "allowedSigningRequestAttributes";
     private static final String CONTENT_SIGNING = "content_signing";
     private static final String DEFAULT_POLICY_ID = "defaultPolicyId";
     private static final String FAMILY = "family";
@@ -21,9 +23,15 @@ final class SigningConfigurationInput {
     private static final String SIGNATURE_FORMATTING_CONNECTOR_UUID = "signatureFormattingConnectorUuid";
     private static final String TIME_QUALITY_CONFIGURATION_UUID = "timeQualityConfigurationUuid";
     private static final String TIMESTAMP_SOURCE = "timestampSource";
+    private static final String TIMESTAMPING = "timestamping";
+
+    private static final Set<String> TYPES_REPLACING_CONTENT_SIGNING = Set
+            .of("document_signing", "code_signing", "custom_signing");
 
     private static final Set<String> CONTENT_SIGNING_OPTIONS = Set
-            .of(FAMILY, LEVEL, TIMESTAMP_SOURCE, REQUIRE_NON_REPUDIATION, REQUIRED_EXTENDED_KEY_USAGE_OIDS);
+            .of(FAMILY, LEVEL, TIMESTAMP_SOURCE, ALLOWED_SIGNING_REQUEST_ATTRIBUTES);
+    private static final Set<String> CERTIFICATE_PURPOSE_OPTIONS = Set
+            .of(REQUIRE_NON_REPUDIATION, REQUIRED_EXTENDED_KEY_USAGE_OIDS);
 
     private SigningConfigurationInput() {
     }
@@ -55,28 +63,42 @@ final class SigningConfigurationInput {
     }
 
     static void workflowType(String value) {
-        choice(value, Set.of(RAW_SIGNING, CONTENT_SIGNING, "timestamping"), "Signing workflow type");
+        if (!isContentSigningType(value)) {
+            choice(value, Set.of(RAW_SIGNING, TIMESTAMPING), "Signing workflow type");
+        }
     }
 
-    /** Whether the workflow is content signing, by its type or by an option only content signing takes. */
-    static boolean contentSigning(JsonNode workflow) {
-        if (CONTENT_SIGNING.equals(workflow.path("type").asString(null))) {
-            return true;
-        }
-        for (String field : CONTENT_SIGNING_OPTIONS) {
-            if (workflow.has(field)) {
-                return true;
-            }
-        }
-        return false;
+    static boolean isContentSigningType(String type) {
+        return isReplacedContentSigning(type) || replacesContentSigning(type);
+    }
+
+    static boolean isReplacedContentSigning(String type) {
+        return CONTENT_SIGNING.equals(type);
+    }
+
+    static boolean replacesContentSigning(String type) {
+        return type != null && TYPES_REPLACING_CONTENT_SIGNING.contains(type);
+    }
+
+    static boolean hasContentSigningOptions(JsonNode workflow) {
+        return CONTENT_SIGNING_OPTIONS.stream().anyMatch(workflow::has);
+    }
+
+    static boolean hasCertificatePurposeOptions(JsonNode workflow) {
+        return CERTIFICATE_PURPOSE_OPTIONS.stream().anyMatch(workflow::has);
     }
 
     static void family(String value) {
-        choice(value, Set.of("pades", "xades", "cades", "jades"), "Signature family");
+        if (value == null) {
+            throw new IllegalArgumentException("Signature family is required for content signing.");
+        }
+        if (!value.matches(SignatureFamilyFormat.REGEX)) {
+            throw new IllegalArgumentException("Signature family " + SignatureFamilyFormat.MESSAGE + ".");
+        }
     }
 
     static void level(String value) {
-        choice(value, Set.of("signed", "timestamped", "long_term", "archival"), "Signature level");
+        choice(value, Set.of("signed", "timestamped"), "Signature level");
     }
 
     private static void choice(String value, Set<String> offered, String label) {
@@ -93,9 +115,12 @@ final class SigningConfigurationInput {
         validateWorkflowValues(workflow);
         validatePolicyIds(workflow);
         validateDigests(workflow);
-        if (CONTENT_SIGNING.equals(type) && "managed".equals(scheme) && workflow.has(FAMILY)) {
-            family(workflow.path(FAMILY).asString());
-            level(workflow.path(LEVEL).asString());
+        if (workflow.has(ALLOWED_SIGNING_REQUEST_ATTRIBUTES)) {
+            CryptoInput.strings(workflow.path(ALLOWED_SIGNING_REQUEST_ATTRIBUTES), false);
+        }
+        if (isContentSigningType(type) && "managed".equals(scheme)) {
+            family(workflow.path(FAMILY).asString(null));
+            level(workflow.path(LEVEL).asString(null));
             timestampSource(workflow);
         }
         if ("delegated".equals(scheme) && hasManagedFormatting(workflow)) {
@@ -104,16 +129,22 @@ final class SigningConfigurationInput {
     }
 
     private static Set<String> workflowFields(String type) {
-        return switch (type) {
-            case RAW_SIGNING -> Set.of("type");
-            case CONTENT_SIGNING -> Set
+        if (RAW_SIGNING.equals(type)) {
+            return Set.of("type", REQUIRE_NON_REPUDIATION, REQUIRED_EXTENDED_KEY_USAGE_OIDS);
+        }
+        if (isContentSigningType(type)) {
+            return Set
                     .of("type", SIGNATURE_FORMATTING_CONNECTOR_UUID, "signatureFormattingConnectorAttributes", FAMILY,
-                            LEVEL, TIMESTAMP_SOURCE, REQUIRE_NON_REPUDIATION, REQUIRED_EXTENDED_KEY_USAGE_OIDS);
-            default -> Set
-                    .of("type", SIGNATURE_FORMATTING_CONNECTOR_UUID, "signatureFormattingConnectorAttributes",
-                            "qualifiedTimestamp", TIME_QUALITY_CONFIGURATION_UUID, DEFAULT_POLICY_ID,
-                            ALLOWED_POLICY_IDS, ALLOWED_DIGEST_ALGORITHMS, "validateTokenSignature");
-        };
+                            LEVEL, TIMESTAMP_SOURCE, REQUIRE_NON_REPUDIATION, REQUIRED_EXTENDED_KEY_USAGE_OIDS,
+                            ALLOWED_SIGNING_REQUEST_ATTRIBUTES);
+        }
+        if (!TIMESTAMPING.equals(type)) {
+            throw new IllegalArgumentException("Signing workflow type must use a supported code.");
+        }
+        return Set
+                .of("type", SIGNATURE_FORMATTING_CONNECTOR_UUID, "signatureFormattingConnectorAttributes",
+                        "qualifiedTimestamp", TIME_QUALITY_CONFIGURATION_UUID, DEFAULT_POLICY_ID, ALLOWED_POLICY_IDS,
+                        ALLOWED_DIGEST_ALGORITHMS, "validateTokenSignature");
     }
 
     private static void validateWorkflowValues(ObjectNode workflow) {
@@ -161,7 +192,8 @@ final class SigningConfigurationInput {
         return workflow.hasNonNull(SIGNATURE_FORMATTING_CONNECTOR_UUID) || workflow.hasNonNull(FAMILY)
                 || workflow.hasNonNull(LEVEL) || workflow.hasNonNull(TIMESTAMP_SOURCE)
                 || workflow.path(REQUIRE_NON_REPUDIATION).asBoolean(false)
-                || !workflow.path(REQUIRED_EXTENDED_KEY_USAGE_OIDS).isEmpty();
+                || !workflow.path(REQUIRED_EXTENDED_KEY_USAGE_OIDS).isEmpty()
+                || !workflow.path(ALLOWED_SIGNING_REQUEST_ATTRIBUTES).isEmpty();
     }
 
     private static void timestampSource(ObjectNode workflow) {
