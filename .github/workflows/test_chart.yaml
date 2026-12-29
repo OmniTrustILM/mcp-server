@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   check:
-    uses: OmniTrustILM/.github/.github/workflows/charts-test.yml@main
+    uses: OmniTrustILM/.github/.github/workflows/charts-test.yml@627f65196403f1095be244c3a9b4b2d4ae538da7 # main
     with:
       # The chart needs a client Secret and an image pinned by digest, which the smoke job prepares.
       install: false

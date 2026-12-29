@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   test:
-    uses: OmniTrustILM/.github/.github/workflows/containers-test.yml@main
+    uses: OmniTrustILM/.github/.github/workflows/containers-test.yml@627f65196403f1095be244c3a9b4b2d4ae538da7 # main
     with:
       image: ilm/mcp-server
       cache-scope: mcp-server
