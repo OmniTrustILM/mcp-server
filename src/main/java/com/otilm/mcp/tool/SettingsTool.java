@@ -25,7 +25,7 @@ public class SettingsTool {
     }
 
     @McpTool(name = "update_platform_settings",
-            description = "Merge supported platform settings with their current readable fields, preserving omitted URLs and certificate groups. Input null explicitly resets nullable fields. validation: enabled/frequency/expiringThreshold; requestAttributes: v3 data definitions with fieldMapping and externalCsrValidationStrict (2.19+); registration: defaultIssuanceWindowDays/maxFailedAttempts (2.19+); utils: utilsServiceUrl/cbomRepositoryUrl and flat cbomSync* fields (2.20+). cbom accepts only cbomSync* tunables. platform wraps utils and/or certificates groups. Unsupported fields are refused before writes.",
+            description = "Merge supported platform settings with their current readable fields, preserving omitted URLs and certificate groups. Input null explicitly resets nullable fields. validation: enabled/frequency/expiringThreshold; requestAttributes: v3 data definitions with fieldMapping and externalCsrValidationStrict (2.19+); registration: defaultIssuanceWindowDays/maxFailedAttempts (2.19+); utils: utilsServiceUrl (ILM up to 2.21, ignored by later versions), cbomRepositoryUrl and flat cbomSync* fields (2.20+). cbom accepts only cbomSync* tunables. platform wraps utils and/or certificates groups. Unsupported fields are refused before writes.",
             annotations = @McpTool.McpAnnotations(destructiveHint = false))
     public String updatePlatformSettings(@McpToolParam(description = PLATFORM_SECTION) String section, @McpToolParam(
             description = "JSON object containing changed fields in the selected section; omitted fields are preserved. requestAttributes arrays replace the complete ordered definition list.") String settings) {
