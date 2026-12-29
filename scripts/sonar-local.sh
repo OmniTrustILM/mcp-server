@@ -94,7 +94,7 @@ helm dependency build deploy/charts/mcp-server
 
 echo "Running the Sonar scanner..."
 rm -f target/sonar/report-task.txt
-# Sources, exclusions and tests match .github/workflows/sonar.yml. The org's own
+# Sources, exclusions and tests match sonar-project.properties. The org's own
 # workflow references follow moving refs by design; their pinning findings are
 # accepted on SonarCloud, so they are ignored here as well.
 mvn -B "${SONAR_MAVEN_PLUGIN}:sonar" \
