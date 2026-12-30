@@ -52,6 +52,18 @@ class SettingsConfigurationTest {
     }
 
     @Test
+    void utilityPatchSendsNoUtilsServiceUrlWhenIlmHasNone() {
+        stubFor(get(urlEqualTo("/v1/settings/platform")).willReturn(okJson("""
+                {"utils":{"cbomRepositoryUrl":"https://cbom.example.test","cbomSyncPageSize":100}}
+                """)));
+        writes("platform");
+        assertThat(updateSettings("utils", "{\"cbomSyncPageSize\":200}")).contains("updated");
+        verify(putRequestedFor(urlEqualTo("/v1/settings/platform")).withRequestBody(equalToJson("""
+                {"utils":{"cbomRepositoryUrl":"https://cbom.example.test","cbomSyncPageSize":200}}
+                """)));
+    }
+
+    @Test
     void mergesCertificateGroupsWithoutClearingOmittedFieldsOrOtherSections() {
         platform();
         writes("platform");
