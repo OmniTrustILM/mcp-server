@@ -29,6 +29,8 @@ public enum IlmFeature {
     AUTHORITY_INTERFACES("Authority connector interfaces", 2, 19),
     TSP_AUTHENTICATION("TSP authentication and basic credentials", 2, 19),
     CONTENT_SIGNING("Content signing", 2, 21),
+    CERTIFICATE_PURPOSE_REQUIREMENTS("Signing certificate purpose requirements", 2, 21),
+    DOCUMENT_CODE_AND_CUSTOM_SIGNING("Document, code and custom signing", 2, 22),
     TIME_QUALITY("Time quality configurations", 2, 18),
     TRUSTED_CERTIFICATES("Trusted certificates", 2, 18),
     TRUSTED_CERTIFICATE_PURPOSES("Trusted certificate purposes", 2, 21),

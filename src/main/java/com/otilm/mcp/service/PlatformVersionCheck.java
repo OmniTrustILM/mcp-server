@@ -27,19 +27,30 @@ public class PlatformVersionCheck {
         return unsupported(feature).orElseGet(() -> ToolResponses.run(action, body));
     }
 
+    /** Whether the connected ILM is known to have the feature; false when its version cannot be read. */
+    public boolean confirms(IlmFeature feature) {
+        return PlatformVersion
+                .parse(connectedVersion())
+                .filter(connected -> connected.isAtLeast(feature.minimum()))
+                .isPresent();
+    }
+
     public Optional<String> unsupported(IlmFeature feature) {
-        String version;
-        try {
-            CoreInfoResponseDto info = ilmApiClient.getInfo();
-            version = info == null || info.getApp() == null ? null : info.getApp().getVersion();
-        } catch (RuntimeException ignored) {
-            logger.debug("Could not read the ILM version");
-            return Optional.empty();
-        }
+        String version = connectedVersion();
         return PlatformVersion
                 .parse(version)
                 .filter(connected -> !connected.isAtLeast(feature.minimum()))
                 .map(connected -> "%s requires ILM %s or later; the connected ILM is %s."
                         .formatted(feature.label(), feature.minimum(), version));
+    }
+
+    private String connectedVersion() {
+        try {
+            CoreInfoResponseDto info = ilmApiClient.getInfo();
+            return info == null || info.getApp() == null ? null : info.getApp().getVersion();
+        } catch (RuntimeException ignored) {
+            logger.debug("Could not read the ILM version");
+            return null;
+        }
     }
 }

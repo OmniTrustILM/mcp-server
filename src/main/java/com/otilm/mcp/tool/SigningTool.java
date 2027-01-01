@@ -19,7 +19,8 @@ public class SigningTool {
 
     @McpTool(name = "search_signing_profiles", description = "Search the signing profiles that define how ILM signs "
             + "and timestamps, with optional filters and pagination. Returns each profile's name, UUID, version, "
-            + "signing scheme (managed or delegated), workflow type (content_signing, raw_signing or timestamping), "
+            + "signing scheme (managed or delegated), workflow type (document_signing, code_signing, custom_signing, raw_signing or "
+            + "timestamping; content_signing before ILM 2.22), "
             + "enabled state and enabled protocols. Requires ILM 2.18 or later.",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true))
     public String searchSigningProfiles(

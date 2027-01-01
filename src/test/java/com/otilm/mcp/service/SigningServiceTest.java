@@ -47,6 +47,64 @@ class SigningServiceTest {
     }
 
     @Test
+    void listsEveryProfile_whenThePageMixesOldAndNewWorkflowTypes() {
+        // given
+        stubIlmVersion("2.22.0");
+        stubFor(post(urlEqualTo("/v1/signingProfiles/list")).willReturn(okJson("""
+                {"items": [
+                    {"uuid": "1", "name": "tsa", "signingWorkflowType": "timestamping"},
+                    {"uuid": "2", "name": "contracts", "signingWorkflowType": "document_signing"},
+                    {"uuid": "3", "name": "installers", "signingWorkflowType": "code_signing"},
+                    {"uuid": "4", "name": "passports", "signingWorkflowType": "custom_signing"}],
+                 "itemsPerPage": 10, "pageNumber": 1, "totalPages": 1, "totalItems": 4}
+                """)));
+
+        // when
+        String profiles = service.searchSigningProfiles(null, null, null);
+
+        // then
+        assertThat(profiles)
+                .contains("tsa", "  Workflow: timestamping", "contracts", "  Workflow: document_signing", "installers",
+                        "  Workflow: code_signing", "passports", "  Workflow: custom_signing");
+    }
+
+    @Test
+    void listsEveryRecord_whenAProfileHasANewWorkflowType() {
+        // given
+        stubIlmVersion("2.22.0");
+        stubFor(post(urlEqualTo("/v1/signingRecords")).willReturn(okJson("""
+                {"items": [
+                    {"uuid": "1", "name": "token", "signingProfile":
+                        {"uuid": "2", "name": "tsa", "signingWorkflowType": "timestamping"}},
+                    {"uuid": "3", "name": "contract", "signingProfile":
+                        {"uuid": "4", "name": "contracts", "signingWorkflowType": "document_signing"}}],
+                 "itemsPerPage": 10, "pageNumber": 1, "totalPages": 1, "totalItems": 2}
+                """)));
+
+        // when
+        String records = service.searchSigningRecords(null, null, null);
+
+        // then
+        assertThat(records).contains("  Signing Profile: tsa", "  Signing Profile: contracts");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"document_signing", "code_signing", "custom_signing"})
+    void profileDetailShowsTheWorkflow_whenItsTypeIsNew(String workflowType) {
+        // given
+        stubIlmVersion("2.22.0");
+        stubFor(get(urlEqualTo("/v1/signingProfiles/" + PROFILE_UUID)).willReturn(okJson("""
+                {"uuid": "%s", "name": "profile", "workflow": {"type": "%s", "family": "pades"}}
+                """.formatted(PROFILE_UUID, workflowType))));
+
+        // when
+        String profile = service.getSigningProfile(PROFILE_UUID);
+
+        // then
+        assertThat(profile).contains("  Workflow: " + workflowType);
+    }
+
+    @Test
     void staticKeyProfileShowsCertificateAndRecording() {
         stubIlmVersion("2.20.0");
         stubFor(get(urlEqualTo("/v1/signingProfiles/" + PROFILE_UUID))

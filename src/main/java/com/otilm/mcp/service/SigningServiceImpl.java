@@ -3,8 +3,6 @@ package com.otilm.mcp.service;
 import com.otilm.api.model.client.certificate.SearchRequestDto;
 import com.otilm.api.model.client.dashboard.SigningRecordStatisticsDto;
 import com.otilm.api.model.client.dashboard.SigningRecordStatisticsPeriod;
-import com.otilm.api.model.client.signing.profile.SigningProfileDto;
-import com.otilm.api.model.client.signing.profile.SigningProfileListDto;
 import com.otilm.api.model.client.signing.profile.record.SigningRecordPolicyDto;
 import com.otilm.api.model.client.signing.profile.scheme.DelegatedSigningDto;
 import com.otilm.api.model.client.signing.profile.scheme.ManagedSigningDto;
@@ -15,8 +13,10 @@ import com.otilm.api.model.client.signing.protocols.tsp.TspProfileListDto;
 import com.otilm.api.model.common.PaginationResponseDto;
 import com.otilm.api.model.core.certificate.CertificateSimpleDto;
 import com.otilm.api.model.core.signing.SigningProtocol;
-import com.otilm.api.model.core.signing.signingrecord.SigningRecordListDto;
 import com.otilm.mcp.client.IlmApiClient;
+import com.otilm.mcp.client.SigningProfileDetail;
+import com.otilm.mcp.client.SigningProfileListItem;
+import com.otilm.mcp.client.SigningRecordListItem;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -54,7 +54,7 @@ public class SigningServiceImpl implements SigningService {
     @Override
     public String searchSigningProfiles(String filters, Integer itemsPerPage, Integer pageNumber) {
         return versionCheck.run(IlmFeature.SIGNING_PROFILES, "searching signing profiles", () -> {
-            PaginationResponseDto<SigningProfileListDto> page = ilmApiClient
+            PaginationResponseDto<SigningProfileListItem> page = ilmApiClient
                     .searchSigningProfiles(
                             SearchRequests.of(new SearchRequestDto(), filters, itemsPerPage, pageNumber));
             return pagedList(page.getTotalItems(), "signing profiles", page.getPageNumber(), page.getTotalPages(),
@@ -72,7 +72,7 @@ public class SigningServiceImpl implements SigningService {
     @Override
     public String searchSigningRecords(String filters, Integer itemsPerPage, Integer pageNumber) {
         return versionCheck.run(IlmFeature.SIGNING_RECORDS, "searching signing records", () -> {
-            PaginationResponseDto<SigningRecordListDto> page = ilmApiClient
+            PaginationResponseDto<SigningRecordListItem> page = ilmApiClient
                     .searchSigningRecords(SearchRequests.of(new SearchRequestDto(), filters, itemsPerPage, pageNumber));
             return pagedList(page.getTotalItems(), "signing records", page.getPageNumber(), page.getTotalPages(),
                     page.getItems(), SigningServiceImpl::appendRecord);
@@ -99,28 +99,28 @@ public class SigningServiceImpl implements SigningService {
         });
     }
 
-    private static void appendProfile(StringBuilder sb, SigningProfileListDto profile) {
-        item(sb, profile.getName(), profile.getUuid());
-        field(sb, INDENT, DESCRIPTION, profile.getDescription());
-        field(sb, INDENT, "Version", profile.getVersion());
-        field(sb, INDENT, "Signing Scheme", code(profile.getSigningScheme()));
-        field(sb, INDENT, "Workflow", code(profile.getSigningWorkflowType()));
-        field(sb, INDENT, ENABLED, profile.isEnabled());
-        field(sb, INDENT, "Protocols", protocols(profile.getEnabledProtocols()));
+    private static void appendProfile(StringBuilder sb, SigningProfileListItem profile) {
+        item(sb, profile.name(), profile.uuid());
+        field(sb, INDENT, DESCRIPTION, profile.description());
+        field(sb, INDENT, "Version", profile.version());
+        field(sb, INDENT, "Signing Scheme", code(profile.signingScheme()));
+        field(sb, INDENT, "Workflow", profile.signingWorkflowType());
+        field(sb, INDENT, ENABLED, profile.enabled());
+        field(sb, INDENT, "Protocols", protocols(profile.enabledProtocols()));
     }
 
-    private static String formatProfile(SigningProfileDto profile) {
+    private static String formatProfile(SigningProfileDetail profile) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Signing Profile: ").append(profile.getName()).append("\n");
-        field(sb, INDENT, "UUID", profile.getUuid());
-        field(sb, INDENT, DESCRIPTION, profile.getDescription());
-        field(sb, INDENT, "Version", profile.getVersion());
-        field(sb, INDENT, ENABLED, profile.isEnabled());
-        field(sb, INDENT, "Protocols", protocols(profile.getEnabledProtocols()));
-        appendScheme(sb, profile.getSigningScheme());
-        field(sb, INDENT, "Workflow", profile.getWorkflow() == null ? null : code(profile.getWorkflow().getType()));
-        field(sb, INDENT, "Recording", recording(profile.getRecordPolicy()));
-        customAttributes(sb, INDENT, profile.getCustomAttributes());
+        sb.append("Signing Profile: ").append(profile.name()).append("\n");
+        field(sb, INDENT, "UUID", profile.uuid());
+        field(sb, INDENT, DESCRIPTION, profile.description());
+        field(sb, INDENT, "Version", profile.version());
+        field(sb, INDENT, ENABLED, profile.enabled());
+        field(sb, INDENT, "Protocols", protocols(profile.enabledProtocols()));
+        appendScheme(sb, profile.signingScheme());
+        field(sb, INDENT, "Workflow", profile.workflow() == null ? null : profile.workflow().type());
+        field(sb, INDENT, "Recording", recording(profile.recordPolicy()));
+        customAttributes(sb, INDENT, profile.customAttributes());
         return sb.toString();
     }
 
@@ -170,12 +170,12 @@ public class SigningServiceImpl implements SigningService {
         return protocols.stream().map(SigningProtocol::getCode).collect(Collectors.joining(", "));
     }
 
-    private static void appendRecord(StringBuilder sb, SigningRecordListDto signingRecord) {
-        item(sb, signingRecord.getName(), signingRecord.getUuid());
-        field(sb, INDENT, "Signing Profile", nameOf(signingRecord.getSigningProfile()));
-        field(sb, INDENT, "Protocol", code(signingRecord.getProtocol()));
-        field(sb, INDENT, "Signing Time", signingRecord.getSigningTime());
-        List<String> serials = signingRecord.getTimestampTokenSerialNumbers();
+    private static void appendRecord(StringBuilder sb, SigningRecordListItem signingRecord) {
+        item(sb, signingRecord.name(), signingRecord.uuid());
+        field(sb, INDENT, "Signing Profile", nameOf(signingRecord.signingProfile()));
+        field(sb, INDENT, "Protocol", code(signingRecord.protocol()));
+        field(sb, INDENT, "Signing Time", signingRecord.signingTime());
+        List<String> serials = signingRecord.timestampTokenSerialNumbers();
         field(sb, INDENT, "Timestamp Token Serials", serials == null ? null : String.join(", ", serials));
     }
 
