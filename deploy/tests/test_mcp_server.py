@@ -711,9 +711,7 @@ class SharedMcpChartTests(unittest.TestCase):
     def test_platform_secret_is_a_global_boolean(self):
         for patch in ({'global': {'trusted': {'platformSecret': 'true'}}}, {'trusted': {'platformSecret': True}}):
             with self.subTest(patch=patch):
-                with self.assertRaises(AssertionError) as raised:
-                    render('mcp-server', {**configured_values(), **patch})
-                self.assertIn('platformSecret', str(raised.exception))
+                self.assert_render_fails({**configured_values(), **patch}, 'platformSecret')
 
     def test_trust_change_rolls_the_pod(self):
         checksums = {'checksum/trusted-certificates-local', 'checksum/trusted-certificates-global'}
