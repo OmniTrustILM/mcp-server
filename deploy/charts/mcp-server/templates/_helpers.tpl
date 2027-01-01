@@ -284,6 +284,21 @@ host without its port, so an IPv6 literal keeps its brackets, as MCP compares NO
 {{- end -}}
 
 {{- /*
+Return the name of the Secret with the trusted certificates, empty when there is none. The Secret trusted-certificates
+comes from the ilm chart, which sets global.trusted.platformSecret when it creates the Secret.
+*/ -}}
+{{- define "mcp-server.trustedCertificates.secretName" -}}
+{{- $shared := (.Values.global).trusted -}}
+{{- if ($shared).certificates -}}
+trusted-certificates
+{{- else if .Values.trusted.certificates -}}
+trusted-certificates-{{ .Chart.Name | lower }}
+{{- else if ($shared).platformSecret -}}
+trusted-certificates
+{{- end -}}
+{{- end -}}
+
+{{- /*
 The env entries the chart renders only while their values are set: the proxy variables and TRUSTED_CERTIFICATES.
 additionalEnv.variables may set any of these names that the chart leaves out.
 */ -}}
@@ -293,15 +308,11 @@ additionalEnv.variables may set any of these names that the chart leaves out.
 {{- $noProxyHosts = include "mcp-server.ownHosts" . | fromJsonArray -}}
 {{- end -}}
 {{- include "mcp-server.proxyEnv" (dict "context" . "noProxyHosts" $noProxyHosts) -}}
-{{- if or .Values.global.trusted.certificates .Values.trusted.certificates }}
+{{- with (include "mcp-server.trustedCertificates.secretName" .) }}
 - name: TRUSTED_CERTIFICATES
   valueFrom:
     secretKeyRef:
-      {{- if .Values.global.trusted.certificates }}
-      name: trusted-certificates
-      {{- else }}
-      name: trusted-certificates-{{ .Chart.Name | lower }}
-      {{- end }}
+      name: {{ . }}
       key: ca.crt
 {{- end }}
 {{- end -}}

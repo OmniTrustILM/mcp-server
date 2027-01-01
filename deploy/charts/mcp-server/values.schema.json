@@ -27,7 +27,19 @@
           }
         },
         "trusted": {
-          "$ref": "#/definitions/trusted"
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "certificates": {
+              "type": "string"
+            },
+            "platformSecret": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
         },
         "httpProxy": {
           "type": "string"
