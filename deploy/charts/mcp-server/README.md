@@ -141,6 +141,7 @@ MCP reads the trust and proxy values that the other ILM charts read, under the s
 | --- | --- |
 | `global.trusted.certificates` | PEM certificates trusted in addition to the JVM's own. While set, MCP reads `TRUSTED_CERTIFICATES` from the Secret `trusted-certificates`, key `ca.crt`, which the umbrella renders from the same value. This chart renders no Secret for it |
 | `trusted.certificates` | The same for an install without the umbrella: the chart renders the Secret `trusted-certificates-<chart name>`, `trusted-certificates-mcp-server` standalone, from it and reads that. The global value takes precedence |
+| `global.trusted.platformSecret` | `true` makes MCP read the Secret `trusted-certificates`, key `ca.crt`, also when both values above are empty. The umbrella creates this Secret and sets the value |
 | `global.httpProxy` / `global.httpsProxy` | Proxy for `http` and `https` requests, `http://[user[:password]@]host:port`; empty means none |
 | `httpProxy` / `httpsProxy` | The same for an install without the umbrella; the global value takes precedence |
 | `global.noProxy` / `noProxy` | Hosts that bypass the proxy |
@@ -149,7 +150,8 @@ An empty value counts as unset. `TRUSTED_CERTIFICATES`, `HTTP_PROXY`, `HTTPS_PRO
 when their value is set, and `additionalEnv.variables` cannot set one that the chart renders. `TRUSTED_CERTIFICATES`
 takes the value ILM Core takes: MCP reads its certificate blocks and ignores anything else. The pod carries the
 annotations `checksum/trusted-certificates-global` and `checksum/trusted-certificates-local` for the values that are
-set, so it rolls when the certificates change.
+set, so it rolls when the certificates change. A change of certificates that are set only under `core` of the umbrella
+does not restart MCP, because this chart does not know them.
 
 A proxy URL must be one that MCP accepts at startup, as described under
 [outbound connections](../../../docs/shared-http-authentication.md#outbound-connections). Any other URL fails the

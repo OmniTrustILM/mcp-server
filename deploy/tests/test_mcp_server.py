@@ -690,6 +690,31 @@ class SharedMcpChartTests(unittest.TestCase):
             self.assertEqual(trusted_certificates_entries(objects), [])
             self.assertNotIn('Secret', [o['kind'] for o in objects])
 
+    def test_platform_secret_is_the_last_source_of_trusted_certificates(self):
+        def rendered(shared, **local):
+            return render('mcp-server', {**configured_values(), 'global': {'trusted': shared}, 'trusted': local})
+
+        objects = rendered({'platformSecret': True})
+        self.assertEqual(trusted_certificates_entries(objects), [
+            {'name': 'TRUSTED_CERTIFICATES',
+             'valueFrom': {'secretKeyRef': {'name': 'trusted-certificates', 'key': 'ca.crt'}}}])
+        self.assertNotIn('Secret', [o['kind'] for o in objects])
+        self.assertEqual(pod_annotations(objects), {})
+
+        for shared, local in (({'certificates': SYNTHETIC_CA}, {}), ({}, {'certificates': SYNTHETIC_CA})):
+            with self.subTest(shared=shared, local=local):
+                self.assertEqual(rendered({**shared, 'platformSecret': True}, **local), rendered(shared, **local))
+        for value in (False, None):
+            with self.subTest(value=value):
+                self.assertEqual(rendered({'platformSecret': value}), rendered({}))
+
+    def test_platform_secret_is_a_global_boolean(self):
+        for patch in ({'global': {'trusted': {'platformSecret': 'true'}}}, {'trusted': {'platformSecret': True}}):
+            with self.subTest(patch=patch):
+                with self.assertRaises(AssertionError) as raised:
+                    render('mcp-server', {**configured_values(), **patch})
+                self.assertIn('platformSecret', str(raised.exception))
+
     def test_trust_change_rolls_the_pod(self):
         checksums = {'checksum/trusted-certificates-local', 'checksum/trusted-certificates-global'}
 
